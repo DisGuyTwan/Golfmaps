@@ -68,7 +68,8 @@ src/components/
   icons.tsx                  the app's line-icon set (<Icon name>, ICON_PATHS)
   BootSplash.tsx             full-screen boot sequence (server-rendered, fades out
                              after hydration; styles and timeline in app/boot.css)
-  AppTabs.tsx                tab bar (Acreage | Incentives | ROI | Proposal) +
+  AppTabs.tsx                tab bar (Acreage | Incentives | ROI | Proposal: icons,
+                             the selected tab's name opening beside its icon) +
                              FR/EN and light/dark buttons; tab in the URL hash
   ProposalTab.tsx            builds a proposal from what's measured; creates the
                              client's link; lists what clients did

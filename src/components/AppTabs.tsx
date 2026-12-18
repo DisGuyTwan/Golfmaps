@@ -148,6 +148,8 @@ export default function AppTabs() {
     list.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
     const observer = new ResizeObserver(place);
     observer.observe(list);
+    // The active tab's name opens as it's picked, so its width changes with it.
+    list.querySelectorAll('[role="tab"]').forEach((el) => observer.observe(el));
     return () => observer.disconnect();
   }, [tab, lang]);
 
@@ -185,15 +187,26 @@ export default function AppTabs() {
               role="tab"
               aria-selected={tab === id}
               onClick={() => select(id)}
-              className={`group inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2 py-2.5 text-sm font-semibold transition-colors duration-300 sm:px-3 ${
+              title={t.tabs[id]}
+              className={`group inline-flex shrink-0 items-center whitespace-nowrap px-2.5 py-2.5 text-sm font-semibold transition-colors duration-300 sm:px-3 ${
                 tab === id ? "text-accent" : "text-muted hover:text-ink-2"
               }`}
             >
               <Icon
                 name={icon}
-                className={`hidden h-4 w-4 transition-transform duration-300 min-[420px]:block ${tab === id ? "scale-110" : "group-hover:-translate-y-px"}`}
+                className={`h-5 w-5 transition-transform duration-300 ${tab === id ? "scale-110" : "group-hover:-translate-y-px"}`}
               />
-              {t.tabs[id]}
+              {/* Only the selected tab shows its name (it opens from the icon), so the bar fits without scrolling.
+                  The name stays in the page, clipped, for screen readers. */}
+              <span
+                className={`grid transition-[grid-template-columns,opacity] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
+                  tab === id ? "grid-cols-[1fr] opacity-100" : "grid-cols-[0fr] opacity-0"
+                }`}
+              >
+                <span className="overflow-hidden">
+                  <span className="pl-1.5">{t.tabs[id]}</span>
+                </span>
+              </span>
             </button>
           ))}
           <span
