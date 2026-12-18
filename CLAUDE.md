@@ -91,7 +91,11 @@ src/components/
                              with its kind, folded in the panel, page 2 of the PDF
   Battlecard.tsx             "Against the competition (rep only)" in the mower
                              fit card; never printed
-  MeasurePanel.tsx           results panel + legend; "Select a property" until
+  StartChoices.tsx           the ways to start (one property, several, a grass
+                             run, trace), each card with a short looping preview
+  ResumePrompt.tsx           "Pick up where you left off?" on a visit without a
+                             link; saves the last build as the page is left
+  MeasurePanel.tsx           results panel + legend; StartChoices until
                              something is measured, then the detected kind with
                              a Change switch (Golf course | Sod farm | Lawn)
   MowerFit.tsx               mower fit card (score, reasons, mowing frequency,
@@ -149,7 +153,10 @@ src/lib/
                 saved (ProposalData) (pure, tested)
   proposal-copy.ts  the client's page and the rep's emails, EN/FR
   kv-server.ts  Upstash Redis over REST, the team key, ids (routes only)
-  proposal-store-server.ts  proposals and what clients did with them (routes only)
+  proposal-store-server.ts  proposals sent before, and what clients did (routes only)
+  proposal-drafts.ts  on the device: saved proposals, the last build, the
+                draft carried in links (`pp`)
+  full-link.ts  one link to everything built (Acreage + i_ + r_ + pp)
   email-server.ts  Resend over REST (routes only)
   usage.ts      the usage events counted, countUse()
   surface.ts    the measuring engine: aerial photo pixels + LiDAR → grass,
@@ -669,7 +676,8 @@ scripts/osm-archive/  build.sh + build.py: Geofabrik's QC and ON extracts →
   container). Don't introduce new font sizes or button styles per tab.
 - **Motion has one vocabulary.** Tailwind animations in `tailwind.config.ts`
   (`fade-up`, `fade-in`, `scale-in`, `tab-in`, `pop`, `sheen`, `spin-slow`,
-  `scan`); `ui.enter` + `delay(n)` for staggered entrances, `<Pop value>` for
+  `scan`, and the start menu's `preview-draw`, `preview-drop`, `preview-show`,
+  run once and replayed together by remounting the scene); `ui.enter` + `delay(n)` for staggered entrances, `<Pop value>` for
   numbers that recalculate, `<Loader>` only for the map's first load.
 - **Measurements load live, never behind a spinner.** Every lookup is tracked
   per run (`track(source, id, area)` in the calculator, `live.ts`): the cadastre

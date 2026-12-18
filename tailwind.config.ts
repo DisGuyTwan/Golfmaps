@@ -24,6 +24,14 @@ const config: Config = {
         "spin-slow": { to: { transform: "rotate(360deg)" } },
         sheen: { from: { transform: "translateX(-100%)" }, to: { transform: "translateX(100%)" } },
         scan: { from: { transform: "translateX(-100%)" }, to: { transform: "translateX(250%)" } },
+        // The start menu's previews (StartChoices): each part runs once after its delay, the scene replays on a timer.
+        "preview-draw": { from: { strokeDashoffset: "100" }, to: { strokeDashoffset: "0" } },
+        "preview-drop": {
+          "0%": { opacity: "0", transform: "translateY(-10px)" },
+          "70%": { opacity: "1", transform: "translateY(1px)" },
+          "100%": { opacity: "1", transform: "none" },
+        },
+        "preview-show": { from: { opacity: "0", transform: "scale(0.85)" }, to: { opacity: "1", transform: "none" } },
       },
       animation: {
         "fade-up": "fade-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both",
@@ -35,6 +43,9 @@ const config: Config = {
         "spin-slow": "spin-slow 1.1s linear infinite",
         sheen: "sheen 1.6s cubic-bezier(0.4, 0, 0.2, 1) 0.15s both",
         scan: "scan 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite",
+        "preview-draw": "preview-draw 1.1s ease-in-out both",
+        "preview-drop": "preview-drop 0.45s ease-out both",
+        "preview-show": "preview-show 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both",
       },
       // Semantic colors: each one swaps value between light and dark in
       // globals.css, so components need one class instead of a dark: twin.

@@ -1,5 +1,7 @@
 "use client";
 
+import StartChoices from "./StartChoices";
+import { setRunSettings } from "@/lib/run-store";
 import { TURF_COLORS } from "@/lib/area";
 import { UI, formatAcres, type Lang } from "@/lib/i18n";
 import { estimatedTurf } from "@/lib/landcover";
@@ -316,20 +318,21 @@ export default function MeasurePanel({
           </div>
         ) : neutral ? (
           <div className="space-y-2">
-            <div className="flex flex-wrap gap-2">
-              <button onClick={() => onStartPick("property")} disabled={loading} className={`${ui.btnPrimary} grow basis-48`}>
-                <Icon name="pin" />
-                {t.selectProperty}
-              </button>
-              <button onClick={() => onStartTrace("property")} disabled={loading} className={`${ui.btnSecondary} grow whitespace-nowrap`}>
-                <Icon name="pen" />
-                {t.traceProperty}
-              </button>
-              <button onClick={() => onStartRun(false)} disabled={loading} className={`${ui.btnSecondary} w-full`}>
-                <Icon name="route" />
-                {runStops ? t.run.reopen(runStops) : t.run.start}
-              </button>
-            </div>
+            <StartChoices
+              lang={lang}
+              disabled={loading}
+              runStops={runStops}
+              onOne={() => onStartPick("property")}
+              onMany={() => {
+                setRunSettings({ portfolio: true });
+                onStartRun(false);
+              }}
+              onRun={() => {
+                setRunSettings({ portfolio: false });
+                onStartRun(false);
+              }}
+              onTrace={() => onStartTrace("property")}
+            />
             <p className="text-[11px] text-muted">{t.anyHint}</p>
           </div>
         ) : mode === "lawn" ? (
