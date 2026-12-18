@@ -35,7 +35,8 @@ export default function ProposalView({
   accepted: initial,
   today,
 }: {
-  id: string;
+  /** The stored proposal's id, or null for one shown on the rep's device (nothing sent, no acceptance form). */
+  id: string | null;
   data: ProposalData;
   accepted: Accepted;
   /** Today in Quebec (YYYY-MM-DD), from the server, for the validity date. */
@@ -56,6 +57,7 @@ export default function ProposalView({
 
   // Opened, and each part read once (more than half of it in view for a second and a half).
   useEffect(() => {
+    if (!id) return;
     send(id, { type: "open" });
     const seen = new Set<string>();
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -94,6 +96,7 @@ export default function ProposalView({
     setSending(true);
     setFailed(false);
     try {
+      if (!id) return;
       const res = await fetch(`/api/proposals/${id}/events`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -231,9 +234,10 @@ export default function ProposalView({
           </section>
         )}
 
-        <section data-section="accept" className={`${ui.card} space-y-3 print:hidden`}>
-          <h2 className={ui.h2}>{c.accept}</h2>
-          {accepted ? (
+        {/* On the rep's device only the contact line shows (and prints): there's nothing to accept online. */}
+        <section data-section="accept" className={`${ui.card} space-y-3 ${id ? "print:hidden" : ""}`}>
+          {id && <h2 className={ui.h2}>{c.accept}</h2>}
+          {!id ? null : accepted ? (
             <p className="flex items-start gap-2 rounded-lg bg-accent-soft px-4 py-3 text-sm font-semibold text-accent-ink">
               <Icon name="check" className="mt-0.5 h-4 w-4 shrink-0" />
               {c.accepted(accepted.name, date(accepted.at), accepted.option)}

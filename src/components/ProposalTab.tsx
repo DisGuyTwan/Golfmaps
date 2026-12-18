@@ -24,13 +24,15 @@ import { useRecords } from "@/lib/records-store";
 import { fmtMoney, formatPayback } from "@/lib/roi";
 import { trimM2 } from "@/lib/ground";
 import { steepM2 } from "@/lib/site";
-import { countUse } from "@/lib/usage";
 import { Icon } from "./icons";
 import { useMowerFit } from "./MowerFit";
+import { fromBase64Url, fullShareUrl, registerLinkPart, toBase64Url } from "@/lib/full-link";
+import { decodeDraft, deleteSaved, loadSaved, saveProposal, type ProposalDraft, type SavedProposal } from "@/lib/proposal-drafts";
+import ProposalView from "./ProposalView";
 import { useAssumptions } from "./Sources";
 import { SectionTitle, TabHeader, delay, ui } from "./ui";
 
-/** The rep's details and team key, kept on this device (a convenience: the proposal carries what's sent). */
+/** The rep's details, kept on this device (a convenience: the proposal carries what's sent). The team key, if any, is the admin page's and field records'. */
 const REP_KEY = "calculator.rep";
 type Rep = { name: string; email: string; phone: string; company: string; teamKey: string };
 const NO_REP: Rep = { name: "", email: "", phone: "", company: "", teamKey: "" };
@@ -49,14 +51,6 @@ function saveRep(rep: Rep) {
   }
 }
 
-interface SentRow {
-  id: string;
-  createdAt: string;
-  validUntil: string;
-  client: string;
-  property: string | null;
-  meta: { opens: number; lastOpen: string | null; sections: Record<string, number>; accepted: { name: string; option: string } | null };
-}
 
 function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
@@ -79,8 +73,11 @@ const numberOr = (v: string, fallback: number | null) => {
  * recommends (and the other way of working, and the next best), the
  * Incentives tab's profile and the ROI tab's crew figures; the rep adds
  * prices (the dealer's list, or typed), their installation price (beside
- * our estimate), financing, validity and notes, and creates a link the
- * client opens and accepts. The list below shows what each client did.
+ * our estimate), financing, validity and notes, then shows the document
+ * with the client's name and their company, to print or save as a PDF.
+ * Nothing goes to a server: each document is kept on this device (the list
+ * below), and "Share with the client" is one link to everything (the
+ * property, incentives, ROI and this proposal) that the client can adjust.
  */
 export default function ProposalTab() {
   const lang = useLang();
@@ -99,20 +96,56 @@ export default function ProposalTab() {
   const profile = useIncentiveProfile() ?? DEFAULT_INCENTIVE_INPUTS;
   const roiInputs = useRoiInputs();
 
-  const [rep, setRep] = useState<Rep>(loadRep);
-  const [clientName, setClientName] = useState("");
-  const [clientEmail, setClientEmail] = useState("");
-  const [clientLang, setClientLang] = useState<Lang>(lang);
-  const [prices, setPrices] = useState<Record<string, string>>({});
-  const [installs, setInstalls] = useState<Record<string, string>>({});
-  const [left, setLeft] = useState<Record<string, boolean>>({});
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [financing, setFinancing] = useState({ rate: String(DEFAULT_FINANCING.ratePct), months: String(DEFAULT_FINANCING.months), down: String(DEFAULT_FINANCING.downPct) });
-  const [days, setDays] = useState(String(VALID_DAYS));
-  const [notes, setNotes] = useState("");
-  const [state, setState] = useState<{ kind: "idle" | "saving" | "done" | "error"; url?: string; error?: string }>({ kind: "idle" });
-  const [copied, setCopied] = useState(false);
-  const [sent, setSent] = useState<SentRow[] | null>(null);
+  // A shared link's proposal (pp) fills the form; else it starts empty (keeping the last build reopens its link).
+  const [linked] = useState(() => decodeDraft(new URLSearchParams(window.location.search).get("pp"), fromBase64Url));
+  const [rep, setRep] = useState<Rep>(() => ({ ...loadRep(), ...(linked?.rep ?? {}) }));
+  const [clientName, setClientName] = useState(linked?.clientName ?? "");
+  const [clientLang, setClientLang] = useState<Lang>(linked?.clientLang === "fr" || linked?.clientLang === "en" ? linked.clientLang : lang);
+  const [prices, setPrices] = useState<Record<string, string>>(linked?.prices ?? {});
+  const [installs, setInstalls] = useState<Record<string, string>>(linked?.installs ?? {});
+  const [left, setLeft] = useState<Record<string, boolean>>(linked?.left ?? {});
+  const [chosen, setChosen] = useState<string | null>(linked?.chosen ?? null);
+  const [financing, setFinancing] = useState(
+    linked?.financing ?? { rate: String(DEFAULT_FINANCING.ratePct), months: String(DEFAULT_FINANCING.months), down: String(DEFAULT_FINANCING.downPct) },
+  );
+  const [days, setDays] = useState(linked?.days ?? String(VALID_DAYS));
+  const [notes, setNotes] = useState(linked?.notes ?? "");
+  /** The document shown for printing, built on this device only: never sent to a server. */
+  const [preview, setPreview] = useState<ProposalData | null>(null);
+  /** The proposals made on this device (localStorage). */
+  const [saved, setSaved] = useState<SavedProposal[]>(loadSaved);
+  const [shared, setShared] = useState(false);
+
+  // The draft goes in the link to everything (full-link.ts): the client gets this proposal, editable.
+  useEffect(() => {
+    const draft: ProposalDraft = {
+      clientName,
+      clientLang,
+      prices,
+      installs,
+      left,
+      chosen,
+      financing,
+      days,
+      notes,
+      rep: { name: rep.name, company: rep.company, email: rep.email, phone: rep.phone },
+    };
+    registerLinkPart("pp", () => ({ pp: toBase64Url(JSON.stringify(draft)) }));
+  }, [clientName, clientLang, prices, installs, left, chosen, financing, days, notes, rep]);
+  useEffect(() => () => registerLinkPart("pp", null), []);
+
+  const share = async () => {
+    const url = fullShareUrl("#proposal");
+    try {
+      if (navigator.share) await navigator.share({ title: p.title, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setShared(true);
+      }
+    } catch {
+      // Cancelled.
+    }
+  };
 
   const changeRep = (patch: Partial<Rep>) =>
     setRep((r) => {
@@ -162,36 +195,10 @@ export default function ProposalTab() {
   const included = options.filter((o) => !left[o.id]);
   const recommended = included.find((o) => o.id === chosen)?.id ?? included[0]?.id ?? null;
   const models = [...new Set(baseOptions.flatMap((o) => o.lines.map((l) => l.model)))];
-  const ready = !!fit && included.length > 0 && clientName.trim() && rep.name.trim() && rep.email.trim() && rep.teamKey.trim();
+  const ready = !!fit && included.length > 0 && clientName.trim() && (rep.company.trim() || rep.name.trim());
 
-  const loadSent = async (key = rep.teamKey) => {
-    if (!key) return;
-    try {
-      const res = await fetch("/api/proposals", { headers: { "x-team-key": key }, cache: "no-store" });
-      if (res.ok) setSent(((await res.json()) as { proposals: SentRow[] }).proposals);
-    } catch {
-      // The list stays as it was.
-    }
-  };
-  // The sent proposals, once the tab opens with a team key.
-  useEffect(() => {
-    const key = loadRep().teamKey;
-    if (!key) return;
-    let cancelled = false;
-    fetch("/api/proposals", { headers: { "x-team-key": key }, cache: "no-store" })
-      .then((res) => (res.ok ? (res.json() as Promise<{ proposals: SentRow[] }>) : null))
-      .then((body) => {
-        if (!cancelled && body) setSent(body.proposals);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const create = async () => {
+  const build = () => {
     if (!ready || !fit || !recommended) return;
-    setState({ kind: "saving" });
     const residential = mode === "lawn" && !q.commercial;
     // The property's unit: square feet on a house lot, acres elsewhere.
     const inUnit = (m2: number) => (residential ? m2 * SQ_M_TO_SQ_FT : m2 / 4046.86);
@@ -204,7 +211,7 @@ export default function ProposalTab() {
       lang: clientLang,
       createdAt: new Date().toISOString(),
       validUntil: validUntil(new Date(), Math.max(1, Math.round(numberOr(days, VALID_DAYS) ?? VALID_DAYS))),
-      client: { name: clientName.trim(), email: clientEmail.trim() },
+      client: { name: clientName.trim(), email: "" },
       rep: { name: rep.name.trim(), email: rep.email.trim(), phone: rep.phone.trim(), company: rep.company.trim() },
       property: {
         kind: mode === "lawn" ? (q.commercial ? "site" : "lawn") : mode,
@@ -226,29 +233,31 @@ export default function ProposalTab() {
       link: getAcreageLink() ?? "",
       notes: notes.trim(),
     };
-    try {
-      const res = await fetch("/api/proposals", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-team-key": rep.teamKey },
-        body: JSON.stringify(data),
-      });
-      if (res.status === 503) return setState({ kind: "error", error: p.noStorage });
-      if (res.status === 403) {
-        const body = (await res.json().catch(() => ({}))) as { reason?: string };
-        return setState({ kind: "error", error: body.reason === "noTeamKey" ? p.noTeamKey : p.badKey });
-      }
-      if (!res.ok) return setState({ kind: "error", error: p.failed });
-      const { url } = (await res.json()) as { url: string };
-      setState({ kind: "done", url });
-      countUse("proposal.create");
-      void loadSent();
-    } catch {
-      setState({ kind: "error", error: p.failed });
-    }
+    saveProposal(data);
+    setSaved(loadSaved());
+    setPreview(data);
+    document.querySelector("[data-proposal-top]")?.scrollIntoView();
   };
 
   const shownArea = mode === "lawn" && !q.commercial ? (sqft !== null ? formatSqft(sqft, lang) : null) : acres !== null ? `${formatAcres(acres, lang)} ac` : null;
-  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(lang === "fr" ? "fr-CA" : "en-CA", { dateStyle: "medium", timeStyle: "short" }) : "");
+
+  if (preview)
+    return (
+      <div data-proposal-top className="h-full overflow-y-auto bg-canvas text-ink print:h-auto print:overflow-visible">
+        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-2 print:hidden">
+          <button type="button" onClick={() => setPreview(null)} className={ui.btnSecondary}>
+            <Icon name="pen" />
+            {p.edit}
+          </button>
+          <button type="button" onClick={() => void share()} className={ui.btnSecondary}>
+            <Icon name={shared ? "check" : "link"} />
+            {shared ? p.copied : p.share}
+          </button>
+          <p className="text-xs text-muted">{p.previewNote}</p>
+        </div>
+        <ProposalView id={null} data={preview} accepted={null} today={new Date().toLocaleDateString("en-CA")} />
+      </div>
+    );
 
   return (
     <div className="h-full overflow-y-auto bg-canvas text-ink">
@@ -258,9 +267,6 @@ export default function ProposalTab() {
           <SectionTitle icon="users">{p.client}</SectionTitle>
           <Field label={p.clientName}>
             <input value={clientName} onChange={(e) => setClientName(e.target.value)} className={ui.input} />
-          </Field>
-          <Field label={p.clientEmail}>
-            <input type="email" value={clientEmail} onChange={(e) => setClientEmail(e.target.value)} className={ui.input} />
           </Field>
           <Field label={p.language}>
             <select value={clientLang} onChange={(e) => setClientLang(e.target.value as Lang)} className={ui.input}>
@@ -284,9 +290,6 @@ export default function ProposalTab() {
               <input type="tel" value={rep.phone} onChange={(e) => changeRep({ phone: e.target.value })} autoComplete="tel" className={ui.input} />
             </Field>
           </div>
-          <Field label={p.teamKey} hint={p.teamKeyHint}>
-            <input type="password" value={rep.teamKey} onChange={(e) => changeRep({ teamKey: e.target.value })} autoComplete="off" className={ui.input} />
-          </Field>
 
           <SectionTitle icon="wallet">{p.financing}</SectionTitle>
           <div className="grid grid-cols-3 gap-3">
@@ -375,66 +378,51 @@ export default function ProposalTab() {
                   </li>
                 ))}
               </ul>
-              <button type="button" disabled={!ready || state.kind === "saving"} onClick={() => void create()} className={`${ui.btnPrimary} w-full`}>
-                <Icon name="link" />
-                {state.kind === "saving" ? p.creating : p.create}
+              <button type="button" disabled={!ready} onClick={build} className={`${ui.btnPrimary} w-full`}>
+                <Icon name="file" />
+                {p.create}
               </button>
-              {state.kind !== "error" && !rep.teamKey.trim() && <p className="text-sm text-muted">{p.needKey}</p>}
-              {state.kind === "error" && <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
-              {state.kind === "done" && state.url && (
-                <div className="space-y-2 rounded-lg bg-accent-soft px-3 py-2 text-accent-ink">
-                  <p className="text-sm font-semibold">{p.created}</p>
-                  <p className="break-all text-xs">{state.url}</p>
-                  <div className="flex gap-2">
-                    <a href={state.url} target="_blank" rel="noopener noreferrer" className={ui.btnSecondary}>
-                      <Icon name="external" />
-                      {p.open}
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void navigator.clipboard?.writeText(state.url!).then(() => setCopied(true));
-                      }}
-                      className={ui.btnSecondary}
-                    >
-                      <Icon name={copied ? "check" : "copy"} />
-                      {copied ? p.copied : p.copy}
-                    </button>
-                  </div>
-                </div>
-              )}
+              {!ready && fit && included.length > 0 && <p className="text-sm text-muted">{p.needNames}</p>}
+              <button type="button" onClick={() => void share()} className={`${ui.btnSecondary} w-full`}>
+                <Icon name={shared ? "check" : "link"} />
+                {shared ? p.copied : p.share}
+              </button>
+              <p className="text-[11px] text-muted">{p.shareHint}</p>
             </>
           )}
 
-          <div className="flex items-center justify-between border-t border-line pt-4">
-            <SectionTitle icon="list">{p.sent}</SectionTitle>
-            <button type="button" onClick={() => void loadSent()} className="text-xs font-semibold text-accent hover:underline">
-              {p.refresh}
-            </button>
-          </div>
-          {sent && sent.length === 0 && <p className="text-sm text-muted">{p.noneSent}</p>}
-          {sent && sent.length > 0 && (
-            <ul className="space-y-2">
-              {sent.map((s) => (
-                <li key={s.id} className="rounded-lg border border-line px-3 py-2 text-xs">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <a href={`/p/${s.id}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-ink hover:underline">
-                      {s.client}
-                      {s.property && ` · ${s.property}`}
-                    </a>
-                    <span className="shrink-0 text-muted">{when(s.createdAt)}</span>
-                  </div>
-                  <div className={s.meta.accepted ? "font-semibold text-accent" : "text-ink-2"}>
-                    {s.meta.accepted ? p.acceptedBy(s.meta.accepted.name, s.meta.accepted.option) : p.opened(s.meta.opens, when(s.meta.lastOpen))}
-                  </div>
-                  {Object.keys(s.meta.sections).length > 0 && (
-                    <div className="text-muted">{p.read(Object.keys(s.meta.sections).map((k) => p.sections[k] ?? k).join(", "))}</div>
-                  )}
-                  <div className="text-faint">{p.expiresOn(s.validUntil)}</div>
-                </li>
-              ))}
-            </ul>
+          {saved.length > 0 && (
+            <>
+              <div className="border-t border-line pt-4">
+                <SectionTitle icon="list">{p.saved}</SectionTitle>
+              </div>
+              <ul className="space-y-2">
+                {saved.map((s) => (
+                  <li key={s.id} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs">
+                    <button type="button" onClick={() => setPreview(s.data)} className="min-w-0 grow text-left">
+                      <span className="block truncate font-semibold text-ink hover:underline">
+                        {s.data.client.name}
+                        {s.data.property.name && ` · ${s.data.property.name}`}
+                      </span>
+                      <span className="text-muted">{new Date(s.savedAt).toLocaleString(lang === "fr" ? "fr-CA" : "en-CA", { dateStyle: "medium", timeStyle: "short" })}</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={p.remove}
+                      onClick={() => {
+                        deleteSaved(s.id);
+                        setSaved(loadSaved());
+                      }}
+                      className="shrink-0 rounded p-1 text-muted hover:text-ink"
+                    >
+                      <Icon name="close" className="h-4 w-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
+
         </section>
       </div>
     </div>

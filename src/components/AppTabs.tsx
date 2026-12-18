@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
+import ResumePrompt from "./ResumePrompt";
 import { UI, type Lang } from "@/lib/i18n";
 import { setLang, setTheme, useLang, useTheme } from "@/lib/preferences";
 import { reportError } from "@/lib/report-error";
@@ -87,6 +88,10 @@ function ThemeIcon({ dark }: { dark: boolean }) {
   );
 }
 
+const noSubscribe = () => () => {};
+const getSearch = () => window.location.search;
+const getServerSearch = () => "";
+
 export default function AppTabs() {
   const lang = useLang();
   const theme = useTheme();
@@ -97,6 +102,12 @@ export default function AppTabs() {
   // Keep each overlay tab mounted once opened so its inputs survive tab switches.
   const [opened, setOpened] = useState<Record<OverlayTab, boolean>>({ incentives: false, roi: false, proposal: false });
   if (tab !== "acreage" && !opened[tab]) setOpened({ ...opened, [tab]: true });
+  // A shared link's tabs start mounted, so the proposal gets the link's incentives and ROI without visiting them.
+  const search = useSyncExternalStore(noSubscribe, getSearch, getServerSearch);
+  const keys = [...new URLSearchParams(search).keys()];
+  const fromLink = { incentives: keys.some((k) => k.startsWith("i_")), roi: keys.some((k) => k.startsWith("r_")), proposal: keys.includes("pp") };
+  const missing = (Object.keys(fromLink) as OverlayTab[]).filter((k) => fromLink[k] && !opened[k]);
+  if (missing.length) setOpened({ ...opened, ...Object.fromEntries(missing.map((k) => [k, true])) });
 
   // Uncaught errors and rejected promises go to the server log (Vercel).
   useEffect(() => {
@@ -249,6 +260,7 @@ export default function AppTabs() {
         {panel("roi", <RoiTab />)}
         {panel("proposal", <ProposalTab />)}
       </div>
+      <ResumePrompt />
     </main>
   );
 }

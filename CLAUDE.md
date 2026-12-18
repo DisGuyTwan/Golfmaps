@@ -50,7 +50,8 @@ src/app/          layout.tsx (metadata, theme boot script), page.tsx, error.tsx,
   api/parcel/     the Quebec cadastre lot at a point (CDN 1 week), for lawns
   api/gas-price/  Montréal gas price from Statistics Canada (CDN 1 day)
   api/log/        client error reports → Vercel runtime logs
-  api/proposals/  POST save one (team key) → /p/<id>; GET the list (team key);
+  api/proposals/  POST save one (no key, 40 a day an address) → /p/<id>; GET
+                  ?ids= this device's, else the list (team key);
                   [id] read one; [id]/events open, section read, accept
                   (the first open and the acceptance email the rep)
   api/records/    field checks and installs: GET the summary (public, 5 min),
@@ -579,22 +580,27 @@ scripts/osm-archive/  build.sh + build.py: Geofabrik's QC and ON extracts →
   in basis), the LiDAR's share steeper than each climbs (the band at or
   under its limit), whether it cuts fairway height. `Battlecard` is
   `print:hidden`. Re-check the figures and the date together.
-- **Proposals are snapshots.** The Proposal tab (`ProposalTab`) builds
+- **Proposals stay on the device.** The Proposal tab (`ProposalTab`) builds
   `ProposalData` from the stores (measurement, `useMowerFit`, the Incentives
   profile, the ROI tab's inputs once it's been opened, `setRoiInputs`, the
-  records) and saves it as sent: the client's page (`/p/<id>`, the id is the
-  only secret, about 69 bits) never changes after. Options (`proposalOptions`):
-  the fleet recommended, the other way of working (golf and sites), the next
-  best, each different. Unit prices: `UNIT_PRICES` (the dealer's list, null
-  until it's in) or typed; the rep types the installation price, our
-  `installEstimate` (labour per set-up and per metre of edges mapped, a trip,
-  materials) is shown beside it and used when blank. Grants and credits:
-  the Incentives "kept" low end for the equipment. Payback against the crew
-  only for KR238s or Voyagers (what the ROI model prices). Validity 30 days
-  by default; accepting checks it in Quebec's time zone and takes only the
-  first (`HSETNX`). The team key (`TEAM_KEY`) guards creating, listing and
-  records, so the rep emails can't be pointed anywhere by outsiders: a 403 says whether no key is set up on the server (`reason: "noTeamKey"`)
-  or the one sent is wrong, and the Proposal tab says which.
+  records) with the client's name and the rep's company, and shows it
+  (`ProposalView` with `id` null: nothing sent, no acceptance form) to print
+  or save as a PDF. Nothing goes to a server (the dealer asked for that):
+  each document shown is kept in localStorage (`proposal-drafts.ts`, the
+  list "Proposals on this device"). "Share with the client" is one link to
+  everything (`full-link.ts` `fullShareUrl`): the Acreage link plus the
+  Incentives (`i_`), ROI (`r_`) and the proposal draft (`pp`, base64url
+  JSON), each tab registering its part (`registerLinkPart`); a tab never
+  opened passes on the current URL's part, and a link's tabs start mounted
+  so the proposal gets their numbers. The client can change any of it. As
+  the page is left the same link is saved as the last build; a visit
+  without a link asks to keep it (reopens it) or start over
+  (`ResumePrompt`, once a browser session). Options (`proposalOptions`):
+  the fleet recommended, the other way of working (golf and sites), the
+  next best. Unit prices: `UNIT_PRICES` (the dealer's list, null until it's
+  in) or typed; the rep types the installation price, our `installEstimate`
+  is shown beside it and used when blank. The server proposal routes and
+  `/p/<id>` remain for links sent before, behind the team key.
 - **Field records correct the model.** `records.ts`: a field check is a
   robot timed mowing a known area once (charging left out) against
   `predictedHours` (the coverage model on a plain square); 3 per model and

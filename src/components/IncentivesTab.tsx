@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { UI } from "@/lib/i18n";
 import { useLang } from "@/lib/preferences";
 import { setIncentiveProfile } from "@/lib/quote-store";
+import { registerLinkPart } from "@/lib/full-link";
 import { buildShareUrl, prefixed, readParams } from "@/lib/share";
 import { Icon, type IconName } from "./icons";
 import { Pop, SectionTitle, TabHeader, delay, ui } from "./ui";
@@ -231,6 +232,9 @@ export default function IncentivesTab() {
 
   // The ROI tab prices grants and credits for the Voyager with this profile.
   useEffect(() => setIncentiveProfile(inputs), [inputs]);
+  // Its part of the link to everything (full-link.ts).
+  useEffect(() => registerLinkPart("i_", () => prefixed("i_", { ...form })), [form]);
+  useEffect(() => () => registerLinkPart("i_", null), []);
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));

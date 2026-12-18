@@ -24,6 +24,7 @@ import {
   type VoyagerModel,
   type ZeroTurnStatus,
 } from "@/lib/roi";
+import { registerLinkPart } from "@/lib/full-link";
 import { buildShareUrl, prefixed, readParams } from "@/lib/share";
 import { useRecords } from "@/lib/records-store";
 import { Icon, type IconName } from "./icons";
@@ -334,22 +335,22 @@ export default function RoiTab() {
     />
   );
 
-  const shareUrl = () =>
-    buildShareUrl(
-      window.location,
-      prefixed("r_", {
-        ...fields,
-        every,
-        ...(mowWindow && { win: encodeWindow(mowWindow) }),
-        ...(acreShares && { range: acreShares.map((v) => v.toFixed(2)).join("-") }),
-        how: approach,
-        model,
-        battery: batteryKwh,
-        ztStatus,
-        inc: incMode,
-      }),
-      "#roi",
-    );
+  const linkParams = () =>
+    prefixed("r_", {
+      ...fields,
+      every,
+      ...(mowWindow && { win: encodeWindow(mowWindow) }),
+      ...(acreShares && { range: acreShares.map((v) => v.toFixed(2)).join("-") }),
+      how: approach,
+      model,
+      battery: batteryKwh,
+      ztStatus,
+      inc: incMode,
+    });
+  const shareUrl = () => buildShareUrl(window.location, linkParams(), "#roi");
+  // Its part of the link to everything (full-link.ts), re-registered as the inputs change.
+  useEffect(() => registerLinkPart("r_", linkParams));
+  useEffect(() => () => registerLinkPart("r_", null), []);
 
   const gasMonth = gasLivePeriod
     ? new Date(`${gasLivePeriod}-15T12:00:00`).toLocaleDateString(locale, { month: "long", year: "numeric" })
