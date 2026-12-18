@@ -3,7 +3,7 @@
 import { UI, formatAcres } from "@/lib/i18n";
 import { estimatedTurf } from "@/lib/landcover";
 import { useLang } from "@/lib/preferences";
-import { QUOTE_CATEGORIES, acresForQuote, categoryAcres, lawnQuoteSqft, quoteBreakdown, satelliteAcres } from "@/lib/quote";
+import { QUOTE_CATEGORIES, acresForQuote, everyFor, categoryAcres, lawnQuoteSqft, quoteBreakdown, satelliteAcres } from "@/lib/quote";
 import { formatSqft, lawnTotals } from "@/lib/lawn";
 import { useCourseName, useLawn, useMeasurement, useMode, useQuoteSettings, useSod, useTerrain } from "@/lib/quote-store";
 import { SHOP, lawnsPerDay, overWorkday } from "@/lib/run";
@@ -306,7 +306,7 @@ function PortfolioReport() {
       />
       <div className="space-y-3 px-4 py-4">
         <p className="text-sm">
-          {t.fitEvery.label}: {t.fitEvery.options[q.mowEvery].toLowerCase()} · {t.fitHow.label}: {t.fitHow.options[approach].toLowerCase()}
+          {t.fitEvery.label}: {t.fitEvery.options[everyFor(q.mowEvery, approach === "go")].toLowerCase()} · {t.fitHow.label}: {t.fitHow.options[approach].toLowerCase()}
           {windowLine(q.window, lang) && ` · ${t.fitWindow.label}: ${windowLine(q.window, lang)}`}
         </p>
         <table className="w-full border-collapse text-xs">

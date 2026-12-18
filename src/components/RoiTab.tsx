@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { UI } from "@/lib/i18n";
 import { DEFAULT_INCENTIVE_INPUTS, computeIncentives, describeInputs } from "@/lib/incentives";
 import { useLang } from "@/lib/preferences";
-import { MOW_EVERY, acresForQuote, type MowEvery } from "@/lib/quote";
+import { MOW_EVERY, acresForQuote, everyChoices, everyFor, type MowEvery } from "@/lib/quote";
 import { setRoiInputs, useIncentiveProfile, useLawn, useMeasurement, useMode, useQuoteSettings, useRoiImport, useSod } from "@/lib/quote-store";
 import { ROI_COPY } from "@/lib/roi-copy";
 import {
@@ -280,7 +280,7 @@ export default function RoiTab() {
 
   const base = useMemo<RoiInputs>(() => {
     const parsed = Object.fromEntries(NUMERIC_KEYS.map((k) => [k, num(fields[k])])) as Record<NumericKey, number>;
-    return { ...parsed, approach, mowEvery: every, window: mowWindow, calibration, batteryKwh, ztStatus, incentives: 0 };
+    return { ...parsed, approach, mowEvery: everyFor(every, approach === "go"), window: mowWindow, calibration, batteryKwh, ztStatus, incentives: 0 };
   }, [fields, approach, every, mowWindow, calibration, batteryKwh, ztStatus]);
 
   // Incentives for this robot purchase, priced with the Incentives tab's profile.
@@ -398,8 +398,8 @@ export default function RoiTab() {
           <Choice
             label={t.every}
             short={t.everyShort}
-            value={every}
-            options={MOW_EVERY.map((days) => ({ value: days, label: t.everyOptions[days] }))}
+            value={everyFor(every, approach === "go")}
+            options={everyChoices(approach === "go").map((days) => ({ value: days, label: t.everyOptions[days] }))}
             onChange={setEvery}
           />
           <Derived>{t.weeklyAcres(decimal(r.mowsPerWeek, 1), decimal(r.weeklyAcres, 1))}</Derived>

@@ -68,7 +68,11 @@ export function isTeam(request: Request): boolean {
   return !!key && !!given && sameText(given, key);
 }
 
-export const forbidden = () => Response.json({ error: "The team key is missing or wrong." }, { status: 403 });
+/** 403: no team key set up on the server (TEAM_KEY), or the one sent is missing or wrong (`reason` tells them apart). */
+export const forbidden = () =>
+  process.env.TEAM_KEY
+    ? Response.json({ error: "The team key is missing or wrong.", reason: "badKey" }, { status: 403 })
+    : Response.json({ error: "No team key is set up on the server (TEAM_KEY).", reason: "noTeamKey" }, { status: 403 });
 
 /** A random id for a proposal's link: 12 letters and digits (no look-alikes), about 69 bits. */
 export function newId(): string {

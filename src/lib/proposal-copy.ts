@@ -17,7 +17,7 @@ const en = {
   grass: "Grass to mow",
   likely: (lo: string, hi: string) => `likely ${lo} to ${hi}`,
   yourFigure: "your own figure",
-  mowing: (days: number) => `Mowed ${days === 1 ? "every day" : `every ${days} days`}`,
+  mowing: (days: number) => `Mowed ${days === 1 ? "every day" : days === 7 ? "every week" : days === 14 ? "every 2 weeks" : `every ${days} days`}`,
   steep: (area: string, pct: string) => `Steeper than 20°: ${area} (${pct}% of the grass)`,
   steepNone: "Nothing steeper than 20°",
   ground: (robot: string, trim: string | null) =>
@@ -75,7 +75,7 @@ const fr: ProposalCopy = {
   grass: "Gazon à tondre",
   likely: (lo, hi) => `probablement ${lo} à ${hi}`,
   yourFigure: "votre propre chiffre",
-  mowing: (days) => `Tondu ${days === 1 ? "chaque jour" : `aux ${days} jours`}`,
+  mowing: (days) => `Tondu ${days === 1 ? "chaque jour" : days === 7 ? "chaque semaine" : days === 14 ? "aux 2 semaines" : `aux ${days} jours`}`,
   steep: (area, pct) => `Plus raide que 20° : ${area} (${pct} % du gazon)`,
   steepNone: "Rien de plus raide que 20°",
   ground: (robot, trim) => `Les robots tondent ${robot} au sol${trim ? ` ; ${trim} se fait au coupe-bordure (trop étroit, trop raide ou trop petit pour un robot)` : ""}`,

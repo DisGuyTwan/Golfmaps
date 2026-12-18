@@ -378,9 +378,12 @@ scripts/osm-archive/  build.sh + build.py: Geofabrik's QC and ON extracts →
   charger): one if it keeps up, else the fewest that each stay under 90 % of
   their capacity (`LIMIT_LOAD`; Voyager fleets fill to 100 % like the ROI
   tab's). A robot's capacity is its rating (every 48 h) × the mowing
-  frequency / 2: `QuoteSettings.mowEvery` is 1, 2 (default) or 3 days, asked
-  in the card for every property ("How often do you want to mow?"), kept in
-  links as `q_every`. A Voyager's is its acres per charge × 5 charges a week
+  frequency / 2: `QuoteSettings.mowEvery` is 1, 2 (default) or 3 days for
+  robots that stay, and 2, 3, 7 or 14 days for cut and go (Voyagers come
+  with the crew: `everyChoices`, `everyFor` keeps the choice to what the way
+  of working offers, and a robot that stays never counts past 3 days), asked
+  in the card for every property ("How often do you want to mow?") and in
+  the ROI tab, kept in links as `q_every` / `r_every`. A Voyager's is its acres per charge × 5 charges a week
   (the ROI tab's default) shared among the week's mowings (× days / 7). A lawn
   gets home robots only; commercial models join only past three of the
   biggest (`MAX_LAWN_UNITS`), so a steep 3-acre lot gets 2 × KR286, never a
@@ -590,7 +593,8 @@ scripts/osm-archive/  build.sh + build.py: Geofabrik's QC and ON extracts →
   only for KR238s or Voyagers (what the ROI model prices). Validity 30 days
   by default; accepting checks it in Quebec's time zone and takes only the
   first (`HSETNX`). The team key (`TEAM_KEY`) guards creating, listing and
-  records, so the rep emails can't be pointed anywhere by outsiders.
+  records, so the rep emails can't be pointed anywhere by outsiders: a 403 says whether no key is set up on the server (`reason: "noTeamKey"`)
+  or the one sent is wrong, and the Proposal tab says which.
 - **Field records correct the model.** `records.ts`: a field check is a
   robot timed mowing a known area once (charging left out) against
   `predictedHours` (the coverage model on a plain square); 3 per model and

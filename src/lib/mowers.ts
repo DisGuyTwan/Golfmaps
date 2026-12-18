@@ -17,7 +17,7 @@
 import { overhead, share, type Overhead, type Pace } from "./coverage";
 import { robotRatio } from "./ground";
 import type { MowEvery } from "./quote";
-import { ROI_DEFAULTS, type Approach } from "./roi";
+import { ROI_DEFAULTS, everyFor, type Approach } from "./roi";
 import type { Site } from "./site";
 import type { TerrainStats } from "./terrain";
 import { robotWindowShare, voyagerWindowShare, type MowWindow } from "./window";
@@ -146,18 +146,22 @@ export interface Fit {
  * 48 h, so mowing every day halves it and every 3 days adds half. A Voyager
  * mows its rating per charge, one charge per mowing day (5 a week, the ROI
  * tab's default), shared among the week's mowings, so both tabs size the
- * same fleet. Only part of it when the robots may mow only at some hours or
+ * same fleet. Robots that stay mow every 3 days at most: the KR238 on a
+ * course's fairways keeps them every 3 days when the Voyagers on the rest
+ * come every week or 2. Only part of it when the robots may mow only at some hours or
  * on some days (window.ts).
  */
 export function capacityM2(mower: Mower, everyDays: MowEvery = 2, opts: FitOptions = {}): number {
   const { window = null, calibration = {} } = opts;
   // Field checks: a robot that really takes longer than we predict keeps less mowed.
   const measured = 1 / (calibration[mower.id] ?? 1);
+  // A robot that stays mows every 3 days at most (the KR238 on the fairways when Voyagers come every 2 weeks).
+  const days = mower.line === "voyager" ? everyDays : Math.min(everyDays, 3);
   return (
     measured *
     (mower.line === "voyager"
-      ? ((mower.areaM2 * ROI_DEFAULTS.voyDaysPerWeek * everyDays) / 7) * voyagerWindowShare(window, mower.runtimeMin, ROI_DEFAULTS.voyDaysPerWeek)
-      : ((mower.areaM2 * everyDays) / 2) * robotWindowShare(window, mower.runtimeMin))
+      ? ((mower.areaM2 * ROI_DEFAULTS.voyDaysPerWeek * days) / 7) * voyagerWindowShare(window, mower.runtimeMin, ROI_DEFAULTS.voyDaysPerWeek)
+      : ((mower.areaM2 * days) / 2) * robotWindowShare(window, mower.runtimeMin))
   );
 }
 
@@ -367,7 +371,8 @@ export interface Approaches {
  * a crew moving it around.
  */
 export function recommendBoth(site: Site, everyDays: MowEvery = 2, opts: FitOptions = {}): Approaches {
-  const stay = recommend(site, everyDays, "stay", opts);
-  const go = recommend(site, everyDays, "go", opts);
+  // Each way of working at the frequency it offers (everyFor): stay every 3 days at most, go every 2 at least.
+  const stay = recommend(site, everyFor(everyDays, false), "stay", opts);
+  const go = recommend(site, everyFor(everyDays, true), "go", opts);
   return { stay, go, suggested: mainFleet(stay) || !mainFleet(go) ? "stay" : "go" };
 }

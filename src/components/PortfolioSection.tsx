@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { UI, formatAcres, type Lang } from "@/lib/i18n";
 import { mowerName, roiModel, MOWERS } from "@/lib/mowers";
 import { fleetLine, planPortfolio, type PortfolioPlan } from "@/lib/portfolio";
-import { MOW_EVERY } from "@/lib/quote";
+import { everyChoices, everyFor } from "@/lib/quote";
 import { sendAcresToRoi, setQuoteSettings, useQuoteSettings } from "@/lib/quote-store";
 import { useRecords } from "@/lib/records-store";
 import { stopSiteOf, useRun, type RunStop } from "@/lib/run-store";
@@ -22,7 +22,7 @@ export function usePortfolioPlan(): PortfolioPlan {
   return useMemo(() => {
     const sites = run.stops.map((stop) => stopSiteOf(stop)?.site ?? null);
     const factors = Object.fromEntries(Object.entries(calibration).map(([id, c]) => [id, c.factor]));
-    return planPortfolio(sites, q.mowEvery, q.approach ?? "stay", { window: q.window, calibration: factors });
+    return planPortfolio(sites, everyFor(q.mowEvery, q.approach === "go"), q.approach ?? "stay", { window: q.window, calibration: factors });
   }, [run.stops, q.mowEvery, q.approach, q.window, calibration]);
 }
 
@@ -58,8 +58,8 @@ export default function PortfolioSection({ lang }: { lang: Lang }) {
         <div className="text-xs font-semibold text-ink-2">{t.fitEvery.question}</div>
         <Segmented
           label={t.fitEvery.question}
-          value={q.mowEvery}
-          options={MOW_EVERY.map((days) => ({ value: days, label: t.fitEvery.options[days] }))}
+          value={everyFor(q.mowEvery, approach === "go")}
+          options={everyChoices(approach === "go").map((days) => ({ value: days, label: t.fitEvery.options[days] }))}
           onChange={(mowEvery) => setQuoteSettings({ mowEvery })}
         />
       </div>
@@ -127,7 +127,7 @@ export default function PortfolioSection({ lang }: { lang: Lang }) {
             sendAcresToRoi({
               acres: mowed,
               approach,
-              every: q.mowEvery,
+              every: everyFor(q.mowEvery, approach === "go"),
               model: roiModel(voyager),
               layoutPct: Math.max(0, Math.round((plan.layoutFactor - 1) * 100)),
               window: q.window,

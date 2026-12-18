@@ -19,7 +19,7 @@ import {
   type Recommendation,
 } from "@/lib/mowers";
 import { lotRange, measuredRange, MIN_RECORD, type AcreRange, type RecordSpread } from "@/lib/trust";
-import { MOW_EVERY, acresForQuote, lawnQuoteSqft, type AcreageMode, type MowEvery, type QuoteSettings } from "@/lib/quote";
+import { acresForQuote, everyChoices, everyFor, lawnQuoteSqft, type AcreageMode, type MowEvery, type QuoteSettings } from "@/lib/quote";
 import { setQuoteSettings, useCharger, useCourseName, useLawn, useMeasurement, useMode, useQuoteSettings, useSod, useTerrain } from "@/lib/quote-store";
 import { STEEP_COLOR, TRIM_COLOR, TURF_COLORS } from "@/lib/area";
 import { complexity, golfSite, lawnSite, sodSite, steepM2, type Complexity, type Level, type Reason, type Site } from "@/lib/site";
@@ -50,6 +50,8 @@ export interface MowerFitResult {
   lawnRange: AcreRange | null;
   /** What sized the fleet besides the site: the window and the field checks. */
   opts: FitOptions;
+  /** Days between mowings in force: the rep's choice, kept to what the way of working offers (`everyFor`). */
+  every: MowEvery;
 }
 
 type FitInputs = [
@@ -130,11 +132,12 @@ function computeFit(...inputs: FitInputs): MowerFitResult | null {
   if (site) {
     const approaches = site.kind === "golf" || site.kind === "site" ? recommendBoth(site, q.mowEvery, opts) : null;
     const approach = approaches ? (q.approach ?? approaches.suggested) : site.kind === "sod" ? "go" : null;
-    const recommendation = approaches && approach ? approaches[approach] : recommend(site, q.mowEvery, null, opts);
+    const recommendation = approaches && approach ? approaches[approach] : recommend(site, everyFor(q.mowEvery, approach === "go"), null, opts);
     // Each unit drives within its own zone: the fleet covering the whole site sets the zones (on a course with fairways, the rough's).
     const fleet = mainFleet(recommendation);
     const range = mode === "lawn" ? (q.lawnOverride === null ? lawnRange : null) : q.override === null ? measuredRange(mode, measurement, sod, q, spread) : null;
-    result = { site, complexity: complexity(site, fleet?.units ?? 1), recommendation, approaches, approach, range, lawnRange, opts };
+    const every = everyFor(q.mowEvery, approach === "go");
+    result = { site, complexity: complexity(site, fleet?.units ?? 1), recommendation, approaches, approach, range, lawnRange, opts, every };
   }
   last = { inputs, result };
   return result;
@@ -322,7 +325,7 @@ export default function MowerFit({
   onMoveCharger?: () => void;
 }) {
   const fit = useMowerFit();
-  const { mowEvery, approach: picked, window: mowWindow } = useQuoteSettings();
+  const { approach: picked, window: mowWindow } = useQuoteSettings();
   const courseName = useCourseName();
   const { t, reason, units, date, colon } = useCopy(lang);
   if (!fit && !loading) return null;
@@ -339,6 +342,7 @@ export default function MowerFit({
   const frequency = fit && !(print && fit.site.kind === "lawn");
   const approaches = fit?.approaches;
   const approach = fit?.approach ?? null;
+  const mowEvery = fit?.every ?? 2;
   const trimmedM2 = fit && rec ? rec.trimmed * fit.site.areaM2 : 0;
   // How much of its round-the-clock capacity the robot doing most of the work keeps in the window.
   const main = rec ? mainFleet(rec)?.mower : undefined;
@@ -469,7 +473,7 @@ export default function MowerFit({
                 <Question
                   label={t.fitEvery.question}
                   value={mowEvery}
-                  options={MOW_EVERY.map((days) => ({ value: days, label: t.fitEvery.options[days] }))}
+                  options={everyChoices(approach === "go").map((days) => ({ value: days, label: t.fitEvery.options[days] }))}
                   onChange={(days) => setQuoteSettings({ mowEvery: days })}
                 />
                 <WindowPicker lang={lang} value={mowWindow} onChange={(w) => setQuoteSettings({ window: w })} share={windowShare} />

@@ -20,7 +20,7 @@ export function useAssumptions(): Assumption[] {
     mode,
     measurement: useMeasurement(),
     sod: useSod(),
-    q,
+    q: fit ? { ...q, mowEvery: fit.every } : q,
     lot: lawn?.lotSource ?? "traced",
     lidar: terrain ? true : null,
     chargerPlaced: useCharger() !== null,

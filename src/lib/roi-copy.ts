@@ -17,7 +17,7 @@ const fr = {
   useAcreage: (ac: string) => `Utiliser l'onglet Superficie : ${ac} ac`,
   every: "À quelle fréquence voulez-vous tondre?",
   everyShort: "Tonte",
-  everyOptions: { 1: "Chaque jour", 2: "Aux 2 jours", 3: "Aux 3 jours" } as Record<1 | 2 | 3, string>,
+  everyOptions: { 1: "Chaque jour", 2: "Aux 2 jours", 3: "Aux 3 jours", 7: "Chaque semaine", 14: "Aux 2 semaines" } as Record<1 | 2 | 3 | 7 | 14, string>,
   weeklyAcres: (mows: string, ac: string) => `= ${mows} tontes par semaine, ${ac} acres à tondre par semaine`,
 
   robots: "Robots Kress",
@@ -164,7 +164,7 @@ const en: RoiCopy = {
   useAcreage: (ac) => `Use the Acreage tab: ${ac} ac`,
   every: "How often do you want to mow?",
   everyShort: "Mowing",
-  everyOptions: { 1: "Every day", 2: "Every 2 days", 3: "Every 3 days" },
+  everyOptions: { 1: "Every day", 2: "Every 2 days", 3: "Every 3 days", 7: "Every week", 14: "Every 2 weeks" },
   weeklyAcres: (mows, ac) => `= ${mows} mowings a week, ${ac} acres to mow per week`,
 
   robots: "Kress robots",

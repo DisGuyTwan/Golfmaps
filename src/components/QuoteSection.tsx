@@ -119,7 +119,7 @@ function LawnQuote({ lang, lawn, getShareUrl }: { lang: Lang; lawn: LawnMeasurem
             sendAcresToRoi({
               acres: robotAcres(fit, acres),
               approach: fit?.approach ?? null,
-              every: q.mowEvery,
+              every: fit?.every ?? q.mowEvery,
               model: roiModel(voyager?.mower),
               layoutPct: fleet?.work ? Math.max(0, Math.round((fleet.work.factor - 1) * 100)) : null,
               window: q.window,
@@ -287,7 +287,7 @@ function AcreQuote({
             sendAcresToRoi({
               acres: robotAcres(fit, acres),
               approach: fit?.approach ?? null,
-              every: q.mowEvery,
+              every: fit?.every ?? q.mowEvery,
               model: roiModel(voyager?.mower),
               layoutPct,
               window: q.window,

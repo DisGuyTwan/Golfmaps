@@ -51,6 +51,11 @@ describe("Kress lineup data", () => {
     // 7 acres a charge × 5 a week = 35 acres a week: 10 acres mowed every 2 days, 5 every day, 15 every 3 days.
     expect([2, 1, 3].map((days) => capacityM2(model("KR800"), days as 1 | 2 | 3) / ACRE)).toEqual([10, 5, 15].map((n) => expect.closeTo(n, 3)));
   });
+  it("lets Voyagers come every week or 2, while a robot that stays mows every 3 days at most", () => {
+    // 35 acres a week: 35 acres mowed every week, 70 every 2 weeks.
+    expect([7, 14].map((days) => capacityM2(model("KR800"), days as 7 | 14) / ACRE)).toEqual([35, 70].map((n) => expect.closeTo(n, 3)));
+    expect(capacityM2(model("KR238"), 14)).toBeCloseTo(capacityM2(model("KR238"), 3), 6);
+  });
   it("tells the robots that stay on a property from those that come and go with the crew", () => {
     expect(MOWERS.filter((m) => approachOf(m) === "stay").map((m) => m.id)).toEqual(["KR238"]);
     expect(MOWERS.filter((m) => approachOf(m) === "go").map((m) => m.id)).toEqual(["KR800", "KR804"]);

@@ -5,6 +5,8 @@ import {
   decodeQuote,
   lawnQuoteSqft,
   encodeQuote,
+  everyChoices,
+  everyFor,
   quoteAcres,
   quoteBreakdown,
   sodFieldAcres,
@@ -124,5 +126,18 @@ describe("lawn quote", () => {
     expect(encodeQuote(daily, "sod").q_every).toBe("1");
     expect(decodeQuote(new URLSearchParams(encodeQuote(daily, "lawn"))).mowEvery).toBe(1);
     expect(decodeQuote(new URLSearchParams("q_every=5")).mowEvery).toBe(2);
+  });
+});
+
+describe("how often, by way of working", () => {
+  it("offers every week and every 2 weeks to Voyagers only, and keeps each choice to what the way offers", () => {
+    expect(everyChoices(false)).toEqual([1, 2, 3]);
+    expect(everyChoices(true)).toEqual([2, 3, 7, 14]);
+    expect([1, 2, 3, 7, 14].map((d) => everyFor(d, false))).toEqual([1, 2, 3, 3, 3]);
+    expect([1, 2, 3, 7, 14].map((d) => everyFor(d, true))).toEqual([2, 2, 3, 7, 14]);
+  });
+  it("keeps every 2 weeks in a link", () => {
+    const q: QuoteSettings = { ...DEFAULT_QUOTE, mowEvery: 14 };
+    expect(decodeQuote(new URLSearchParams(encodeQuote(q))).mowEvery).toBe(14);
   });
 });

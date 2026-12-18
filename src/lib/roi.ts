@@ -68,6 +68,16 @@ export const KR238_KWH_PER_ACRE = 0.3;
 const KR238_RUNTIME_MIN = 120;
 const VOYAGER_RUNTIME_MIN = 480;
 
+/**
+ * Days between mowings in force for the way of working: at most every 3 days
+ * for robots that stay, at least every 2 for Voyagers (cut and go also offers
+ * every week and every 2 weeks). The ROI tab passes it in `mowEvery`; computeRoi takes it as given.
+ */
+export function everyFor(days: number, goes: boolean): 1 | 2 | 3 | 7 | 14 {
+  if (goes) return days >= 14 ? 14 : days >= 7 ? 7 : days >= 3 ? 3 : 2;
+  return days <= 1 ? 1 : days >= 3 ? 3 : 2;
+}
+
 /** Mowings per week when mowing every `days` days. */
 export const mowsPerWeekOf = (days: number) => (days > 0 ? 7 / days : 0);
 export interface RoiInputs {

@@ -146,7 +146,7 @@ export default function ProposalTab() {
     acres !== null && commercial
       ? {
           acres,
-          mowEvery: q.mowEvery,
+          mowEvery: fit?.every ?? q.mowEvery,
           window: q.window,
           layoutPct: fleet?.work ? Math.max(0, Math.round((fleet.work.factor - 1) * 100)) : 0,
           base: roiInputs ?? undefined,
@@ -213,7 +213,7 @@ export default function ProposalTab() {
         sqft: mode === "lawn" && !q.commercial ? sqft : null,
         range,
         client: mode === "lawn" ? q.lawnOverride !== null : q.override !== null,
-        mowEvery: q.mowEvery,
+        mowEvery: fit?.every ?? q.mowEvery,
         window: q.window,
         steep: steep === null ? null : { amount: inUnit(steep), share: fit.site.terrain?.over36 ?? 0 },
         ground: ground ? { robot: inUnit(ground.robotM2), trim: inUnit(trimM2(ground)) } : null,
@@ -233,7 +233,10 @@ export default function ProposalTab() {
         body: JSON.stringify(data),
       });
       if (res.status === 503) return setState({ kind: "error", error: p.noStorage });
-      if (res.status === 403) return setState({ kind: "error", error: p.badKey });
+      if (res.status === 403) {
+        const body = (await res.json().catch(() => ({}))) as { reason?: string };
+        return setState({ kind: "error", error: body.reason === "noTeamKey" ? p.noTeamKey : p.badKey });
+      }
       if (!res.ok) return setState({ kind: "error", error: p.failed });
       const { url } = (await res.json()) as { url: string };
       setState({ kind: "done", url });
@@ -376,6 +379,7 @@ export default function ProposalTab() {
                 <Icon name="link" />
                 {state.kind === "saving" ? p.creating : p.create}
               </button>
+              {state.kind !== "error" && !rep.teamKey.trim() && <p className="text-sm text-muted">{p.needKey}</p>}
               {state.kind === "error" && <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
               {state.kind === "done" && state.url && (
                 <div className="space-y-2 rounded-lg bg-accent-soft px-3 py-2 text-accent-ink">
