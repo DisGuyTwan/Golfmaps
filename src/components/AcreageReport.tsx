@@ -306,7 +306,7 @@ function PortfolioReport() {
       />
       <div className="space-y-3 px-4 py-4">
         <p className="text-sm">
-          {t.fitEvery.label}: {t.fitEvery.options[everyFor(q.mowEvery, approach === "go")].toLowerCase()} · {t.fitHow.label}: {t.fitHow.options[approach].toLowerCase()}
+          {t.fitEvery.label}: {t.fitEvery.options[everyFor(q.mowEvery)].toLowerCase()} · {t.fitHow.label}: {t.fitHow.options[approach].toLowerCase()}
           {windowLine(q.window, lang) && ` · ${t.fitWindow.label}: ${windowLine(q.window, lang)}`}
         </p>
         <table className="w-full border-collapse text-xs">

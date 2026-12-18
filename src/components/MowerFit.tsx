@@ -19,7 +19,7 @@ import {
   type Recommendation,
 } from "@/lib/mowers";
 import { lotRange, measuredRange, MIN_RECORD, type AcreRange, type RecordSpread } from "@/lib/trust";
-import { acresForQuote, everyChoices, everyFor, lawnQuoteSqft, type AcreageMode, type MowEvery, type QuoteSettings } from "@/lib/quote";
+import { acresForQuote, approachFor, everyChoices, everyFor, STAY_MAX_EVERY, lawnQuoteSqft, type AcreageMode, type MowEvery, type QuoteSettings } from "@/lib/quote";
 import { setQuoteSettings, useCharger, useCourseName, useLawn, useMeasurement, useMode, useQuoteSettings, useSod, useTerrain } from "@/lib/quote-store";
 import { STEEP_COLOR, TRIM_COLOR, TURF_COLORS } from "@/lib/area";
 import { complexity, golfSite, lawnSite, sodSite, steepM2, type Complexity, type Level, type Reason, type Site } from "@/lib/site";
@@ -50,7 +50,7 @@ export interface MowerFitResult {
   lawnRange: AcreRange | null;
   /** What sized the fleet besides the site: the window and the field checks. */
   opts: FitOptions;
-  /** Days between mowings in force: the rep's choice, kept to what the way of working offers (`everyFor`). */
+  /** Days between mowings: the rep's choice (`everyFor` keeps a link's value to the choices offered). */
   every: MowEvery;
 }
 
@@ -131,12 +131,13 @@ function computeFit(...inputs: FitInputs): MowerFitResult | null {
   let result: MowerFitResult | null = null;
   if (site) {
     const approaches = site.kind === "golf" || site.kind === "site" ? recommendBoth(site, q.mowEvery, opts) : null;
-    const approach = approaches ? (q.approach ?? approaches.suggested) : site.kind === "sod" ? "go" : null;
-    const recommendation = approaches && approach ? approaches[approach] : recommend(site, everyFor(q.mowEvery, approach === "go"), null, opts);
+    // Less often than every 3 days is cut and go only (robots that stay keep up a property every 3 days at most).
+    const approach = approaches ? approachFor(q.approach ?? approaches.suggested, q.mowEvery) : site.kind === "sod" ? "go" : null;
+    const recommendation = approaches && approach ? approaches[approach] : recommend(site, everyFor(q.mowEvery, approach === null), null, opts);
     // Each unit drives within its own zone: the fleet covering the whole site sets the zones (on a course with fairways, the rough's).
     const fleet = mainFleet(recommendation);
     const range = mode === "lawn" ? (q.lawnOverride === null ? lawnRange : null) : q.override === null ? measuredRange(mode, measurement, sod, q, spread) : null;
-    const every = everyFor(q.mowEvery, approach === "go");
+    const every = everyFor(q.mowEvery, approach === null);
     result = { site, complexity: complexity(site, fleet?.units ?? 1), recommendation, approaches, approach, range, lawnRange, opts, every };
   }
   last = { inputs, result };
@@ -473,7 +474,7 @@ export default function MowerFit({
                 <Question
                   label={t.fitEvery.question}
                   value={mowEvery}
-                  options={everyChoices(approach === "go").map((days) => ({ value: days, label: t.fitEvery.options[days] }))}
+                  options={everyChoices(approach === null).map((days) => ({ value: days, label: t.fitEvery.short[days] }))}
                   onChange={(days) => setQuoteSettings({ mowEvery: days })}
                 />
                 <WindowPicker lang={lang} value={mowWindow} onChange={(w) => setQuoteSettings({ window: w })} share={windowShare} />
@@ -482,7 +483,7 @@ export default function MowerFit({
                     <Question
                       label={t.fitHow.question}
                       value={approach}
-                      options={(["stay", "go"] as const).map((a) => ({
+                      options={(mowEvery > STAY_MAX_EVERY ? (["go"] as const) : (["stay", "go"] as const)).map((a) => ({
                         value: a,
                         label: t.fitHow.options[a],
                         sub: fleetText(approaches[a], t.fitHow.none),
@@ -491,7 +492,9 @@ export default function MowerFit({
                     />
                     <p className="text-[11px] text-muted">
                       {(fit.site.kind === "site" ? t.fitHow.siteHints : t.fitHow.hints)[approach]}
-                      {!picked && ` ${(fit.site.kind === "site" ? t.fitHow.siteSuggested : t.fitHow.suggested)[approach]}`}
+                      {mowEvery > STAY_MAX_EVERY
+                        ? ` ${t.fitHow.goOnly}`
+                        : !picked && ` ${(fit.site.kind === "site" ? t.fitHow.siteSuggested : t.fitHow.suggested)[approach]}`}
                     </p>
                   </div>
                 )}

@@ -5,6 +5,7 @@ import {
   decodeQuote,
   lawnQuoteSqft,
   encodeQuote,
+  approachFor,
   everyChoices,
   everyFor,
   quoteAcres,
@@ -130,11 +131,13 @@ describe("lawn quote", () => {
 });
 
 describe("how often, by way of working", () => {
-  it("offers every week and every 2 weeks to Voyagers only, and keeps each choice to what the way offers", () => {
-    expect(everyChoices(false)).toEqual([1, 2, 3]);
-    expect(everyChoices(true)).toEqual([2, 3, 7, 14]);
-    expect([1, 2, 3, 7, 14].map((d) => everyFor(d, false))).toEqual([1, 2, 3, 3, 3]);
-    expect([1, 2, 3, 7, 14].map((d) => everyFor(d, true))).toEqual([2, 2, 3, 7, 14]);
+  it("offers every day up to every 2 weeks, cut and go only past every 3 days, and up to 3 days on a house lot", () => {
+    expect(everyChoices()).toEqual([1, 2, 3, 7, 14]);
+    expect(everyChoices(true)).toEqual([1, 2, 3]);
+    expect([1, 2, 3, 5, 7, 14, 30].map((d) => everyFor(d))).toEqual([1, 2, 3, 3, 7, 14, 14]);
+    expect([1, 2, 3, 7, 14].map((d) => everyFor(d, true))).toEqual([1, 2, 3, 3, 3]);
+    expect([1, 2, 3, 7, 14].map((d) => approachFor("stay", d))).toEqual(["stay", "stay", "stay", "go", "go"]);
+    expect(approachFor("go", 2)).toBe("go");
   });
   it("keeps every 2 weeks in a link", () => {
     const q: QuoteSettings = { ...DEFAULT_QUOTE, mowEvery: 14 };

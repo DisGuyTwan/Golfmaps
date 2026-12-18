@@ -68,15 +68,21 @@ export const KR238_KWH_PER_ACRE = 0.3;
 const KR238_RUNTIME_MIN = 120;
 const VOYAGER_RUNTIME_MIN = 480;
 
+/** Robots that stay on a property mow it every 3 days at most: past that, only cut and go is offered (the dealer's rule). */
+export const STAY_MAX_EVERY = 3;
+
 /**
- * Days between mowings in force for the way of working: at most every 3 days
- * for robots that stay, at least every 2 for Voyagers (cut and go also offers
- * every week and every 2 weeks). The ROI tab passes it in `mowEvery`; computeRoi takes it as given.
+ * Days between mowings, kept to the choices offered (every day, 2 or 3 days,
+ * every week, every 2 weeks): the nearest at or under the value; at most
+ * every 3 days where robots can only stay (a house lot).
  */
-export function everyFor(days: number, goes: boolean): 1 | 2 | 3 | 7 | 14 {
-  if (goes) return days >= 14 ? 14 : days >= 7 ? 7 : days >= 3 ? 3 : 2;
-  return days <= 1 ? 1 : days >= 3 ? 3 : 2;
+export function everyFor(days: number, onlyStay = false): 1 | 2 | 3 | 7 | 14 {
+  const d = onlyStay ? Math.min(days, STAY_MAX_EVERY) : days;
+  return d >= 14 ? 14 : d >= 7 ? 7 : d >= 3 ? 3 : d >= 2 ? 2 : 1;
 }
+
+/** The way of working in force: cut and go whenever the mowing is less often than every 3 days. */
+export const approachFor = (approach: Approach, days: number): Approach => (days > STAY_MAX_EVERY ? "go" : approach);
 
 /** Mowings per week when mowing every `days` days. */
 export const mowsPerWeekOf = (days: number) => (days > 0 ? 7 / days : 0);

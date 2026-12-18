@@ -89,7 +89,7 @@ src/components/
                              weekdays, custom), in the mower fit and ROI tab
   Sources.tsx                "Where these numbers come from": each assumption
                              with its kind, folded in the panel, page 2 of the PDF
-  Battlecard.tsx             "Against the competition (rep only)" in the mower
+  Battlecard.tsx             "Against the competition" (rep only) in the mower
                              fit card; never printed
   StartChoices.tsx           the ways to start (one property, several, a grass
                              run, trace), each card with a short looping preview
@@ -115,7 +115,7 @@ src/components/
   SearchBox.tsx              Photon geocoder autocomplete
   IncentivesTab.tsx          incentive checker UI (client-only)
   RoiTab.tsx                 ROI calculator UI (cut and stay KR238 or cut and
-                             go Voyager, mowing every 1-3 days), printable
+                             go Voyager, mowing every day to every 2 weeks), printable
 src/lib/
   overpass.ts   builds the Overpass QL query; cache route, raced by 3 mirrors
   osm-archive.ts  the OSM archive's tiles under a box, each lookup's query
@@ -386,10 +386,13 @@ scripts/osm-archive/  build.sh + build.py: Geofabrik's QC and ON extracts →
   charger): one if it keeps up, else the fewest that each stay under 90 % of
   their capacity (`LIMIT_LOAD`; Voyager fleets fill to 100 % like the ROI
   tab's). A robot's capacity is its rating (every 48 h) × the mowing
-  frequency / 2: `QuoteSettings.mowEvery` is 1, 2 (default) or 3 days for
-  robots that stay, and 2, 3, 7 or 14 days for cut and go (Voyagers come
-  with the crew: `everyChoices`, `everyFor` keeps the choice to what the way
-  of working offers, and a robot that stays never counts past 3 days), asked
+  frequency / 2: `QuoteSettings.mowEvery` is every 1, 2 (default) or 3
+  days, every week (7) or every 2 weeks (14) (the dealer asked for up to 2
+  weeks; `everyChoices`). Less often than every 3 days is cut and go only
+  (`approachFor`, `STAY_MAX_EVERY`: Cut and stay is hidden, here and in the
+  ROI tab and portfolio): robots that stay cut with razor blades, no
+  suction, that can't lift longer grass; the Voyager's traditional blades
+  can. Stay means mowing every 3 days or sooner, with more units if needed); a house lot (home robots only) keeps 1-3 days. Asked
   in the card for every property ("How often do you want to mow?") and in
   the ROI tab, kept in links as `q_every` / `r_every`. A Voyager's is its acres per charge × 5 charges a week
   (the ROI tab's default) shared among the week's mowings (× days / 7). A lawn
@@ -631,7 +634,8 @@ scripts/osm-archive/  build.sh + build.py: Geofabrik's QC and ON extracts →
   "not tax advice" disclaimer; only "ok" (in force) items count toward the low
   end of the range.
 - **The ROI compares the same job on both sides.** Both are sized from the
-  acres and how often they're mowed (every 1, 2 or 3 days, `r_every`; older
+  acres and how often they're mowed (every 1, 2 or 3 days, or weekly and
+  every 2 weeks for cut and go only, `r_every`; older
   links' mowings per week map to the nearest): zero-turn crew in full-time
   equivalents (paid for the share of their shifts the mowing takes) on whole
   machines, versus whole robots (`r_how`): cut and stay is KR238s at their

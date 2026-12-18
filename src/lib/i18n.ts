@@ -301,6 +301,8 @@ const en = {
     question: "How often do you want to mow?",
     label: "Mowing",
     options: { 1: "Every day", 2: "Every 2 days", 3: "Every 3 days", 7: "Every week", 14: "Every 2 weeks" } as Record<1 | 2 | 3 | 7 | 14, string>,
+    /** On the buttons, where five fit on a phone. */
+    short: { 1: "Daily", 2: "2 days", 3: "3 days", 7: "Weekly", 14: "2 weeks" } as Record<1 | 2 | 3 | 7 | 14, string>,
   },
   fitWindow: {
     question: "When may the robots mow?",
@@ -335,6 +337,7 @@ const en = {
       go: "Suggested: no robot that stays can mow all of it.",
     } as Record<"stay" | "go", string>,
     none: "Doesn’t fit",
+    goOnly: "Less often than every 3 days is cut and go only: robots that stay cut with razor blades, which have no suction and can’t lift longer grass. The Voyager’s traditional blades lift it and cut it properly. To keep robots that stay, mow every 3 days or sooner, with more units if needed.",
   },
   fitUnits: (n: number) => (n === 1 ? "1 unit" : `${n} units`),
   fitHours: (h: string, each: boolean) => `About ${h} h ${each ? "per unit " : ""}for a full mow, turns and driving included`,
@@ -487,7 +490,7 @@ const en = {
 
   // What the field measured (records.ts, RecordActuals): rep only, never printed
   actuals: {
-    title: "Record what the field measured (rep only)",
+    title: "Record what the field measured",
     lede: "Each check and install makes the next quotes surer: robots' times correct their pace once a model has 3 checks, installs set the likely range and the track record once a kind of count has 5.",
     check: "Field check: a robot timed",
     install: "Install: the real acreage",
@@ -508,7 +511,7 @@ const en = {
 
   // Against the competition (competitors.ts, Battlecard): rep only, never printed
   battle: {
-    title: "Against the competition (rep only)",
+    title: "Against the competition",
     lede: (date: string) => `What each maker publishes, as of ${date}; ratings aren't on the same basis, so unit counts are rough.`,
     rated: "Rated area",
     units: (n: number) => (n === 1 ? "1 unit here" : `${n} units here`),
@@ -988,6 +991,7 @@ const fr: UiStrings = {
     question: "À quelle fréquence voulez-vous tondre?",
     label: "Tonte",
     options: { 1: "Chaque jour", 2: "Aux 2 jours", 3: "Aux 3 jours", 7: "Chaque semaine", 14: "Aux 2 semaines" } as Record<1 | 2 | 3 | 7 | 14, string>,
+    short: { 1: "Chaque jour", 2: "2 jours", 3: "3 jours", 7: "Hebdo", 14: "2 semaines" } as Record<1 | 2 | 3 | 7 | 14, string>,
   },
   fitWindow: {
     question: "Quand les robots peuvent-ils tondre?",
@@ -1022,6 +1026,7 @@ const fr: UiStrings = {
       go: "Suggéré : aucun robot qui reste ne peut tout tondre.",
     } as Record<"stay" | "go", string>,
     none: "Ne convient pas",
+    goOnly: "Moins souvent qu’aux 3 jours, c’est « Tond et repart » seulement : les robots qui restent coupent avec des lames de rasoir, sans aspiration, qui ne relèvent pas l’herbe plus longue. Les lames traditionnelles du Voyager la relèvent et la coupent proprement. Pour garder des robots qui restent, tondez aux 3 jours ou plus souvent, avec plus d’unités au besoin.",
   },
   fitUnits: (n: number) => (n === 1 ? "1 unité" : `${n} unités`),
   fitHours: (h: string, each: boolean) => `Environ ${h} h ${each ? "par unité " : ""}par tonte complète, virages et déplacements compris`,
@@ -1171,7 +1176,7 @@ const fr: UiStrings = {
   },
 
   actuals: {
-    title: "Consigner ce que le terrain a mesuré (représentant seulement)",
+    title: "Consigner ce que le terrain a mesuré",
     lede: "Chaque vérification et chaque installation rendent les soumissions suivantes plus sûres : le temps des robots corrige leur cadence dès qu’un modèle a 3 vérifications, les installations fixent la plage probable et le bilan dès qu’un type de décompte en a 5.",
     check: "Vérification terrain : un robot chronométré",
     install: "Installation : la superficie réelle",
@@ -1191,7 +1196,7 @@ const fr: UiStrings = {
   },
 
   battle: {
-    title: "Face à la concurrence (représentant seulement)",
+    title: "Face à la concurrence",
     lede: (date: string) => `Ce que chaque fabricant publie, en date du ${date}; les cotes ne sont pas sur la même base, alors le nombre d’unités est approximatif.`,
     rated: "Superficie cotée",
     units: (n: number) => (n === 1 ? "1 unité ici" : `${n} unités ici`),

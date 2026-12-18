@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { UI } from "@/lib/i18n";
 import { DEFAULT_INCENTIVE_INPUTS, computeIncentives, describeInputs } from "@/lib/incentives";
 import { useLang } from "@/lib/preferences";
-import { MOW_EVERY, acresForQuote, everyChoices, everyFor, type MowEvery } from "@/lib/quote";
+import { MOW_EVERY, STAY_MAX_EVERY, acresForQuote, approachFor, everyChoices, everyFor, type MowEvery } from "@/lib/quote";
 import { setRoiInputs, useIncentiveProfile, useLawn, useMeasurement, useMode, useQuoteSettings, useRoiImport, useSod } from "@/lib/quote-store";
 import { ROI_COPY } from "@/lib/roi-copy";
 import {
@@ -207,8 +207,10 @@ export default function RoiTab() {
   const decimal = (n: number, digits = 2) => n.toLocaleString(locale, { maximumFractionDigits: digits });
 
   const [initial] = useState(initialState);
-  const [approach, setApproach] = useState<Approach>(initial.approach);
+  const [pickedApproach, setApproach] = useState<Approach>(initial.approach);
   const [every, setEvery] = useState<MowEvery>(initial.every);
+  // Less often than every 3 days is cut and go only.
+  const approach = approachFor(pickedApproach, every);
   const [mowWindow, setMowWindow] = useState<MowWindow | null>(initial.window);
   // Field checks correct the robots' pace here as in the mower fit.
   const measured = useRecords().calibration;
@@ -281,7 +283,7 @@ export default function RoiTab() {
 
   const base = useMemo<RoiInputs>(() => {
     const parsed = Object.fromEntries(NUMERIC_KEYS.map((k) => [k, num(fields[k])])) as Record<NumericKey, number>;
-    return { ...parsed, approach, mowEvery: everyFor(every, approach === "go"), window: mowWindow, calibration, batteryKwh, ztStatus, incentives: 0 };
+    return { ...parsed, approach, mowEvery: everyFor(every), window: mowWindow, calibration, batteryKwh, ztStatus, incentives: 0 };
   }, [fields, approach, every, mowWindow, calibration, batteryKwh, ztStatus]);
 
   // Incentives for this robot purchase, priced with the Incentives tab's profile.
@@ -399,8 +401,8 @@ export default function RoiTab() {
           <Choice
             label={t.every}
             short={t.everyShort}
-            value={everyFor(every, approach === "go")}
-            options={everyChoices(approach === "go").map((days) => ({ value: days, label: t.everyOptions[days] }))}
+            value={everyFor(every)}
+            options={everyChoices().map((days) => ({ value: days, label: UI[lang].fitEvery.short[days] }))}
             onChange={setEvery}
           />
           <Derived>{t.weeklyAcres(decimal(r.mowsPerWeek, 1), decimal(r.weeklyAcres, 1))}</Derived>
@@ -410,10 +412,13 @@ export default function RoiTab() {
             label={t.approach}
             short={t.approachShort}
             value={approach}
-            options={(["stay", "go"] as const).map((a) => ({ value: a, label: t.approaches[a].name, sub: t.approaches[a].model }))}
+            options={(every > STAY_MAX_EVERY ? (["go"] as const) : (["stay", "go"] as const)).map((a) => ({ value: a, label: t.approaches[a].name, sub: t.approaches[a].model }))}
             onChange={setApproach}
           />
-          <Hint>{t.approaches[approach].hint}</Hint>
+          <Hint>
+            {t.approaches[approach].hint}
+            {every > STAY_MAX_EVERY && ` ${UI[lang].fitHow.goOnly}`}
+          </Hint>
           <div className="mt-3 print:hidden">
             <WindowPicker
               lang={lang}

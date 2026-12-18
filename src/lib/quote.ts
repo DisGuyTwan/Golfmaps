@@ -14,7 +14,7 @@
  */
 import { estimatedTurf } from "./landcover";
 import { lawnTotals, type LawnMeasurement } from "./lawn";
-import { everyFor, isApproach, type Approach } from "./roi";
+import { approachFor, everyFor, isApproach, STAY_MAX_EVERY, type Approach } from "./roi";
 import type { CourseMeasurement, SatelliteTurf, SodMeasurement } from "./types";
 import { decodeWindow, encodeWindow, type MowWindow } from "./window";
 
@@ -53,18 +53,12 @@ export interface QuoteSettings {
   commercial: boolean;
 }
 
-/**
- * Days between mowings. Robots that stay mow every day, every 2 days (Kress's
- * rating) or every 3; Voyagers come with the crew, so cut and go also offers
- * every week and every 2 weeks (and not every day).
- */
+/** Days between mowings: every day, every 2 days (Kress's rating), every 3, every week or every 2 weeks. */
 export type MowEvery = 1 | 2 | 3 | 7 | 14;
 export const MOW_EVERY: MowEvery[] = [1, 2, 3, 7, 14];
-export const STAY_EVERY: MowEvery[] = [1, 2, 3];
-export const GO_EVERY: MowEvery[] = [2, 3, 7, 14];
-/** The choices offered: cut and go (Voyagers) or robots that stay. */
-export const everyChoices = (goes: boolean): MowEvery[] => (goes ? GO_EVERY : STAY_EVERY);
-export { everyFor };
+/** The choices offered: up to every 2 weeks (cut and go past 3 days), or up to every 3 days where robots can only stay (a house lot). */
+export const everyChoices = (onlyStay = false): MowEvery[] => (onlyStay ? [1, 2, 3] : MOW_EVERY);
+export { approachFor, everyFor, STAY_MAX_EVERY };
 
 export const DEFAULT_QUOTE: QuoteSettings = {
   include: { fairway: true, rough: true, green: false, tee: false, range: true },

@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { UI, formatAcres, type Lang } from "@/lib/i18n";
 import { mowerName, roiModel, MOWERS } from "@/lib/mowers";
 import { fleetLine, planPortfolio, type PortfolioPlan } from "@/lib/portfolio";
-import { everyChoices, everyFor } from "@/lib/quote";
+import { approachFor, everyChoices, everyFor, STAY_MAX_EVERY } from "@/lib/quote";
 import { sendAcresToRoi, setQuoteSettings, useQuoteSettings } from "@/lib/quote-store";
 import { useRecords } from "@/lib/records-store";
 import { stopSiteOf, useRun, type RunStop } from "@/lib/run-store";
@@ -22,7 +22,7 @@ export function usePortfolioPlan(): PortfolioPlan {
   return useMemo(() => {
     const sites = run.stops.map((stop) => stopSiteOf(stop)?.site ?? null);
     const factors = Object.fromEntries(Object.entries(calibration).map(([id, c]) => [id, c.factor]));
-    return planPortfolio(sites, everyFor(q.mowEvery, q.approach === "go"), q.approach ?? "stay", { window: q.window, calibration: factors });
+    return planPortfolio(sites, everyFor(q.mowEvery), approachFor(q.approach ?? "stay", q.mowEvery), { window: q.window, calibration: factors });
   }, [run.stops, q.mowEvery, q.approach, q.window, calibration]);
 }
 
@@ -47,7 +47,7 @@ export default function PortfolioSection({ lang }: { lang: Lang }) {
   const run = useRun();
   const q = useQuoteSettings();
   const plan = usePortfolioPlan();
-  const approach = q.approach ?? "stay";
+  const approach = approachFor(q.approach ?? "stay", q.mowEvery);
   const line = new Map(plan.lines.map((l) => [l.index, l]));
   const ac = (n: number) => `${formatAcres(n, lang)} ac`;
   const voyager = approach === "go" ? MOWERS.find((m) => m.id === plan.fleet[0]?.[0]) : undefined;
@@ -58,8 +58,8 @@ export default function PortfolioSection({ lang }: { lang: Lang }) {
         <div className="text-xs font-semibold text-ink-2">{t.fitEvery.question}</div>
         <Segmented
           label={t.fitEvery.question}
-          value={everyFor(q.mowEvery, approach === "go")}
-          options={everyChoices(approach === "go").map((days) => ({ value: days, label: t.fitEvery.options[days] }))}
+          value={everyFor(q.mowEvery)}
+          options={everyChoices().map((days) => ({ value: days, label: t.fitEvery.short[days] }))}
           onChange={(mowEvery) => setQuoteSettings({ mowEvery })}
         />
       </div>
@@ -69,10 +69,13 @@ export default function PortfolioSection({ lang }: { lang: Lang }) {
         <Segmented
           label={t.fitHow.question}
           value={approach}
-          options={(["stay", "go"] as const).map((a) => ({ value: a, label: t.fitHow.options[a] }))}
+          options={(q.mowEvery > STAY_MAX_EVERY ? (["go"] as const) : (["stay", "go"] as const)).map((a) => ({ value: a, label: t.fitHow.options[a] }))}
           onChange={(a) => setQuoteSettings({ approach: a })}
         />
-        <p className="text-[11px] text-muted">{approach === "stay" ? r.portfolioStay : r.portfolioGo}</p>
+        <p className="text-[11px] text-muted">
+          {approach === "stay" ? r.portfolioStay : r.portfolioGo}
+          {q.mowEvery > STAY_MAX_EVERY && ` ${t.fitHow.goOnly}`}
+        </p>
       </div>
 
       {run.stops.length > 0 ? (
@@ -127,7 +130,7 @@ export default function PortfolioSection({ lang }: { lang: Lang }) {
             sendAcresToRoi({
               acres: mowed,
               approach,
-              every: everyFor(q.mowEvery, approach === "go"),
+              every: everyFor(q.mowEvery),
               model: roiModel(voyager),
               layoutPct: Math.max(0, Math.round((plan.layoutFactor - 1) * 100)),
               window: q.window,
