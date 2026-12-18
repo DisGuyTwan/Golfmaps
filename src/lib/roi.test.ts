@@ -112,6 +112,13 @@ describe("cut and stay: KR238s on the property", () => {
     // A big course: 166.7 acres every 2 days, every 3 days, every day.
     expect([2, 3, 1].map((mowEvery) => stay({ area: 166.7, mowEvery }).units)).toEqual([10, 7, 19]);
   });
+  it("uses the Acreage tab's fleet as is when it sends one", () => {
+    const sent = stay({ area: 36, units: 3 });
+    expect(sent.units).toBe(3);
+    expect(sent.robotGross).toBe(3 * (ROI_DEFAULTS.kr238Price + ROI_DEFAULTS.kr238Install));
+    expect(run({ approach: "go", area: 10, units: 2 }).units).toBe(2);
+    expect(stay({ area: 36, units: null }).units).toBe(2);
+  });
   it("prices the robot with its installation, a weekly check and electricity per acre", () => {
     const r = stay();
     expect(r.robotGross).toBe(55000 + 1500);

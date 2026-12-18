@@ -20,7 +20,7 @@ import {
 } from "@/lib/mowers";
 import { lotRange, measuredRange, MIN_RECORD, type AcreRange, type RecordSpread } from "@/lib/trust";
 import { acresForQuote, approachFor, everyChoices, everyFor, STAY_MAX_EVERY, lawnQuoteSqft, type AcreageMode, type MowEvery, type QuoteSettings } from "@/lib/quote";
-import { setQuoteSettings, useCharger, useCourseName, useLawn, useMeasurement, useMode, useQuoteSettings, useSod, useTerrain } from "@/lib/quote-store";
+import { setQuoteSettings, type RoiFleet, useCharger, useCourseName, useLawn, useMeasurement, useMode, useQuoteSettings, useSod, useTerrain } from "@/lib/quote-store";
 import { STEEP_COLOR, TRIM_COLOR, TURF_COLORS } from "@/lib/area";
 import { complexity, golfSite, lawnSite, sodSite, steepM2, type Complexity, type Level, type Reason, type Site } from "@/lib/site";
 import { slopeDeg, type TerrainGrid } from "@/lib/terrain";
@@ -34,6 +34,7 @@ import RecordActuals from "./RecordActuals";
 import { robotWindowShare, voyagerWindowShare } from "@/lib/window";
 import { useRecords, type Records } from "@/lib/records-store";
 import { ROI_DEFAULTS } from "@/lib/roi";
+import { UNIT_PRICES, edgesToMap, installEstimate } from "@/lib/prices";
 
 export interface MowerFitResult {
   site: Site;
@@ -147,6 +148,34 @@ function computeFit(...inputs: FitInputs): MowerFitResult | null {
 /** The acres the robots mow, for the ROI tab: on the ground and less the trim where we measured it, else the acres quoted. */
 export function robotAcres(fit: MowerFitResult | null, acres: number): number {
   return fit?.site.ground ? fit.site.ground.robotM2 / 4046.86 : acres;
+}
+
+/**
+ * The robots the ROI tab prices: the fit's fleet for the whole job, the
+ * fairways' KR238s counted in when the rest is KR238s too. Null when there's
+ * no fleet, or the fairways and the rest are different robots (the ROI tab
+ * then sizes one fleet on all the acres itself).
+ */
+export function roiFleet(fit: MowerFitResult | null): RoiFleet | null {
+  const rec = fit?.recommendation;
+  const main = rec ? mainFleet(rec) : null;
+  if (!rec || !main || !main.fits) return null;
+  let units = main.units;
+  if (rec.rough && rec.best) {
+    if (rec.best.mower.id !== rec.rough.mower.id) return null;
+    units += rec.best.units;
+  }
+  const m = main.mower;
+  const go = m.line === "voyager";
+  const other = !go && m.id !== "KR238";
+  return {
+    model: m.id,
+    units,
+    approach: go ? "go" : "stay",
+    price: other ? (UNIT_PRICES[m.id] ?? null) : null,
+    installPerUnit: other ? Math.round(installEstimate(m, units, edgesToMap(fit!.site)).total / units) : null,
+    acresPerUnit: other ? Math.round((m.areaM2 / 4046.86) * 100) / 100 : null,
+  };
 }
 
 /**

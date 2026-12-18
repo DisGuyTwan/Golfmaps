@@ -36,7 +36,23 @@ export interface RoiImport {
   window: MowWindow | null;
   /** The acres' likely range, as shares of `acres` ([0.82, 1.39]); null without one. */
   range: [number, number] | null;
+  /** The robots the mower fit recommends, so the ROI tab prices the same ones; null: the ROI tab sizes its own. */
+  fleet: RoiFleet | null;
+  /** Sent by the Acreage tab following its mower fit, not by a press of "Send to ROI". */
+  auto?: boolean;
   version: number;
+}
+
+/** The mower fit's fleet, as the ROI tab takes it. */
+export interface RoiFleet {
+  /** Kress model id (KR238, KR804, KR286, ...). */
+  model: string;
+  units: number;
+  approach: Approach;
+  /** For a robot that stays other than the KR238: its price from the dealer's list (null: the rep types it), installation per unit (our estimate) and rating (acres every 48 h). */
+  price: number | null;
+  installPerUnit: number | null;
+  acresPerUnit: number | null;
 }
 
 interface QuoteStoreState {
@@ -168,6 +184,17 @@ export function setCharger(charger: [number, number] | null) {
 /** Acres for the ROI tab, with what the mower fit recommends. */
 export function sendAcresToRoi(send: Omit<RoiImport, "version">) {
   update({ roiImport: { ...send, version: (current().roiImport?.version ?? 0) + 1 } });
+}
+
+/** The Acreage tab keeps the ROI tab in step: sent again only when what it would send changes. */
+export function syncRoi(send: Omit<RoiImport, "version" | "auto">) {
+  const prev = current().roiImport;
+  if (prev) {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { version, auto, ...rest } = prev;
+    if (JSON.stringify(rest) === JSON.stringify(send)) return;
+  }
+  sendAcresToRoi({ ...send, auto: true });
 }
 
 export function setIncentiveProfile(incentiveProfile: IncentiveInputs) {

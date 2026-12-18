@@ -97,6 +97,8 @@ export interface RoiInputs {
   window: MowWindow | null;
   /** Per model, the time field checks measured over the time we predicted (records.ts); a slower robot keeps less mowed. */
   calibration: Record<string, number>;
+  /** The fleet the Acreage tab's mower fit recommends, used as is (null or absent: sized here). */
+  units?: number | null;
 
   /** KR238 price and installation per robot ($): charger, RTK antenna, mapping. */
   kr238Price: number;
@@ -293,6 +295,7 @@ export function computeRoi(input: RoiInputs): RoiResult {
       (((input.kr238Acres * input.mowEvery) / 2) * robotWindowShare(input.window, KR238_RUNTIME_MIN)) / (input.calibration.KR238 ?? 1);
     const load = perUnit > 0 ? (area * layout) / perUnit : 0;
     units = load > 1 ? wholeUnits(load / STAY_LOAD) : wholeUnits(load);
+    if (input.units && input.units > 0) units = input.units;
     kwhPerSeason = seasonAcres * layout * KR238_KWH_PER_ACRE;
     supHoursPerSeason = units * input.kr238Checks * input.weeks;
   } else {
@@ -302,6 +305,7 @@ export function computeRoi(input: RoiInputs): RoiResult {
       (input.voyAcresPerDay * input.voyDaysPerWeek * voyagerWindowShare(input.window, VOYAGER_RUNTIME_MIN, input.voyDaysPerWeek)) /
       (input.calibration[voyager] ?? 1);
     units = weeklyCapacity > 0 ? wholeUnits((weeklyAcres * layout) / weeklyCapacity) : 0;
+    if (input.units && input.units > 0) units = input.units;
     charges = input.voyAcresPerDay > 0 ? ((weeklyAcres * layout) / input.voyAcresPerDay) * input.weeks : 0;
     kwhPerSeason = charges * input.batteryKwh;
     supHoursPerSeason = units * input.supHrs * input.voyDaysPerWeek * input.weeks;

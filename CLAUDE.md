@@ -419,11 +419,21 @@ scripts/osm-archive/  build.sh + build.py: Geofabrik's QC and ON extracts →
   fleet, and cut and stay is suggested whenever the KR238 can mow it all
   (it's made to stay on a course). Golf with fairways is two jobs (the KR238
   on the fairways either way, the chosen approach on the rest). A sod farm
-  is cut and go. Send to ROI passes the approach, the frequency, the
-  Voyager size (`roiModel`, the cut-and-go one on a course) and the layout's
-  extra time (`layoutPct`, never below 0), so the ROI tab sizes the same
-  fleet (it can differ by a unit where the layout reads quicker than a
-  square: the ROI tab never counts that). Specs are dated (`MOWERS_AS_OF`,
+  is cut and go. The ROI tab follows the Acreage tab on its own: the
+  quote (golf/sod, a commercial site, a portfolio) calls `syncRoi` whenever
+  what it would send changes (`useSyncRoi`; "Send to ROI" still sends and
+  opens the tab). It carries the approach, the frequency, the Voyager size
+  (`roiModel`, the cut-and-go one on a course), the layout's extra time
+  (`layoutPct`, never below 0) and the fleet itself (`roiFleet`: model and
+  units, the fairways' KR238s added when the rest is KR238s too; null when
+  they differ or a portfolio mixes models). The ROI tab prices those units
+  as is (`RoiInputs.units`) while its inputs stay as sent (`linkKey`); once
+  the rep changes one there it sizes its own and says what the Acreage tab
+  recommends. A site's home robots are priced in the "stay" fields under
+  their own name (`stayModel`, link `r_stay`): `UNIT_PRICES` or typed (a
+  warning while blank), our `installEstimate` per unit, Kress's rating. A
+  link whose ROI was changed by hand (`r_own=1`) keeps its figures as the
+  acreage is measured again. Specs are dated (`MOWERS_AS_OF`,
   in the copy); `passageM`, `speedMS`, `turnS` and most `runtimeMin` are
   estimates (Kress publishes none). Update both when Kress changes the lineup.
 - **A grass run is a day of cut-and-go stops.** "Plan a grass run" (or "Add

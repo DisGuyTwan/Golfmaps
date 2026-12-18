@@ -5,7 +5,9 @@ import { UI, formatAcres, type Lang } from "@/lib/i18n";
 import { mowerName, roiModel, MOWERS } from "@/lib/mowers";
 import { fleetLine, planPortfolio, type PortfolioPlan } from "@/lib/portfolio";
 import { approachFor, everyChoices, everyFor, STAY_MAX_EVERY } from "@/lib/quote";
-import { sendAcresToRoi, setQuoteSettings, useQuoteSettings } from "@/lib/quote-store";
+import { sendAcresToRoi, setQuoteSettings, useQuoteSettings, type RoiFleet, type RoiImport } from "@/lib/quote-store";
+import { UNIT_PRICES, installEstimate } from "@/lib/prices";
+import { useSyncRoi } from "./QuoteSection";
 import { useRecords } from "@/lib/records-store";
 import { stopSiteOf, useRun, type RunStop } from "@/lib/run-store";
 import { goToTab } from "@/lib/tabs";
@@ -13,6 +15,25 @@ import { Icon } from "./icons";
 import { stopName } from "./RunPanel";
 import { Notice, Pop, Segmented, ui } from "./ui";
 import WindowPicker from "./WindowPicker";
+
+/** The portfolio's fleet for the ROI tab when it's one model (several: the ROI tab sizes its own). */
+function portfolioFleet(fleet: [string, number][], approach: "stay" | "go", acres: number): RoiFleet | null {
+  if (fleet.length !== 1) return null;
+  const [id, units] = fleet[0];
+  const m = MOWERS.find((x) => x.id === id);
+  if (!m || units <= 0) return null;
+  const other = m.line !== "voyager" && m.id !== "KR238";
+  // Installation per unit: each robot's zone taken as a square with ragged sides (the sites' own edges aren't kept).
+  const zoneM2 = (acres * 4046.86) / units;
+  return {
+    model: id,
+    units,
+    approach,
+    price: other ? (UNIT_PRICES[id] ?? null) : null,
+    installPerUnit: other ? Math.round(installEstimate(m, 1, 4 * Math.sqrt(zoneM2) * 1.3).total) : null,
+    acresPerUnit: other ? Math.round((m.areaM2 / 4046.86) * 100) / 100 : null,
+  };
+}
 
 /** The portfolio on screen: each site measured, its robots, and the fleet (for the panel and the PDF). */
 export function usePortfolioPlan(): PortfolioPlan {
@@ -51,6 +72,22 @@ export default function PortfolioSection({ lang }: { lang: Lang }) {
   const line = new Map(plan.lines.map((l) => [l.index, l]));
   const ac = (n: number) => `${formatAcres(n, lang)} ac`;
   const voyager = approach === "go" ? MOWERS.find((m) => m.id === plan.fleet[0]?.[0]) : undefined;
+  // What goes to the ROI tab, kept in step as sites are measured: the fleet as is when it's one model.
+  const mowed = plan.lines.filter((l) => !plan.unfit.includes(l.index)).reduce((sum, l) => sum + l.acres, 0);
+  const roiSend: Omit<RoiImport, "version" | "auto"> | null =
+    plan.lines.length > 0
+      ? {
+          acres: mowed,
+          approach,
+          every: everyFor(q.mowEvery),
+          model: roiModel(voyager),
+          layoutPct: Math.max(0, Math.round((plan.layoutFactor - 1) * 100)),
+          window: q.window,
+          range: null,
+          fleet: portfolioFleet(plan.fleet, approach, mowed),
+        }
+      : null;
+  useSyncRoi(roiSend);
 
   return (
     <div className="space-y-3">
@@ -126,16 +163,8 @@ export default function PortfolioSection({ lang }: { lang: Lang }) {
         <button
           type="button"
           onClick={() => {
-            const mowed = plan.lines.filter((l) => !plan.unfit.includes(l.index)).reduce((s, l) => s + l.acres, 0);
-            sendAcresToRoi({
-              acres: mowed,
-              approach,
-              every: everyFor(q.mowEvery),
-              model: roiModel(voyager),
-              layoutPct: Math.max(0, Math.round((plan.layoutFactor - 1) * 100)),
-              window: q.window,
-              range: null,
-            });
+            if (!roiSend) return;
+            sendAcresToRoi(roiSend);
             goToTab("#roi");
           }}
           className={`${ui.btnPrimary} group w-full`}

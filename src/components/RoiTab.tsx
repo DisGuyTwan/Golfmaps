@@ -5,7 +5,7 @@ import { UI } from "@/lib/i18n";
 import { DEFAULT_INCENTIVE_INPUTS, computeIncentives, describeInputs } from "@/lib/incentives";
 import { useLang } from "@/lib/preferences";
 import { MOW_EVERY, STAY_MAX_EVERY, acresForQuote, approachFor, everyChoices, everyFor, type MowEvery } from "@/lib/quote";
-import { setRoiInputs, useIncentiveProfile, useLawn, useMeasurement, useMode, useQuoteSettings, useRoiImport, useSod } from "@/lib/quote-store";
+import { setRoiInputs, useIncentiveProfile, useLawn, useMeasurement, useMode, useQuoteSettings, useRoiImport, useSod, type RoiFleet } from "@/lib/quote-store";
 import { ROI_COPY } from "@/lib/roi-copy";
 import {
   DEFAULT_GAS_PERIOD,
@@ -33,7 +33,7 @@ import WindowPicker, { windowLine } from "./WindowPicker";
 import { decodeWindow, encodeWindow, robotWindowShare, voyagerWindowShare, type MowWindow } from "@/lib/window";
 import { Pop, SectionTitle, Segmented, TabHeader, delay, ui } from "./ui";
 
-type NumericKey = Exclude<keyof RoiInputs, "batteryKwh" | "ztStatus" | "incentives" | "approach" | "mowEvery" | "window" | "calibration">;
+type NumericKey = Exclude<keyof RoiInputs, "batteryKwh" | "ztStatus" | "incentives" | "approach" | "mowEvery" | "window" | "calibration" | "units">;
 /** Field values stay strings so they can be cleared and retyped live. */
 type Fields = Record<NumericKey, string>;
 /** Which incentives from the Incentives tab reduce the Voyager investment. */
@@ -109,6 +109,24 @@ function initialState() {
     ztStatus: (link.ztStatus === "own" ? "own" : "replace") as ZeroTurnStatus,
     incMode: isIncMode(link.inc) ? link.inc : ("low" as IncMode),
     gasFromLink: link.gasPrice !== undefined,
+    // The rep changed the ROI by hand from what the Acreage tab sent: the link's figures stand.
+    own: link.own === "1",
+    stayModel: typeof link.stay === "string" && /^KR\d{3}$/.test(link.stay) ? link.stay : "KR238",
+  };
+}
+
+/** The inputs a fleet from the Acreage tab was sized on: while they stay as sent, its units are used as is. */
+const linkKey = (approach: Approach, every: MowEvery, f: Fields, w: MowWindow | null) =>
+  JSON.stringify([approach, every, f.area, f.layoutPct, f.kr238Acres, f.voyAcresPerDay, f.voyDaysPerWeek, w ? encodeWindow(w) : ""]);
+
+/** The robot-that-stays fields for a model: the KR238's defaults, else the Acreage tab's price, installation and rating. */
+function stayFields(fleet: RoiFleet): Partial<Fields> {
+  if (fleet.model === "KR238")
+    return { kr238Price: String(ROI_DEFAULTS.kr238Price), kr238Install: String(ROI_DEFAULTS.kr238Install), kr238Acres: String(ROI_DEFAULTS.kr238Acres) };
+  return {
+    kr238Price: fleet.price === null ? "" : String(fleet.price),
+    ...(fleet.installPerUnit !== null && { kr238Install: String(fleet.installPerUnit) }),
+    ...(fleet.acresPerUnit !== null && { kr238Acres: String(fleet.acresPerUnit) }),
   };
 }
 
@@ -223,32 +241,54 @@ export default function RoiTab() {
   const [ztStatus, setZtStatus] = useState<ZeroTurnStatus>(initial.ztStatus);
   const [incMode, setIncMode] = useState<IncMode>(initial.incMode);
 
-  // Acreage sent from the Acreage tab ("Send to ROI"), with how the robots work, how often and the
-  // layout's extra time from the mower fit: applied once per send.
+  // The Acreage tab's acres, with how the robots work, how often, the layout's extra time and the robots its
+  // mower fit recommends: sent as the fit changes (or on "Send to ROI"), applied once per send.
   const roiImport = useRoiImport();
   const [seenImport, setSeenImport] = useState(0);
+  // The fleet sent and the inputs it was sized on (linkKey): its units are priced as is while those stay.
+  const [linked, setLinked] = useState<{ fleet: RoiFleet; key: string } | null>(null);
+  // Which robot the "stay" fields price (the KR238, or the home robots a commercial site gets).
+  const [stayModel, setStayModel] = useState(initial.stayModel);
   if (roiImport && roiImport.version !== seenImport) {
     setSeenImport(roiImport.version);
-    const preset = roiImport.model ? VOYAGER_PRESETS[roiImport.model as "7" | "19"] : null;
-    if (preset) {
-      setModel(roiImport.model!);
-      setBatteryKwh(preset.batteryKwh);
+    const fleet = roiImport.fleet;
+    // A link whose ROI the rep changed by hand keeps its figures as its acreage is measured again.
+    const keep = initial.own && roiImport.auto;
+    let nextFields = fields;
+    let nextApproach = pickedApproach;
+    let nextEvery = every;
+    let nextWindow = mowWindow;
+    if (!keep) {
+      const preset = roiImport.model ? VOYAGER_PRESETS[roiImport.model as "7" | "19"] : null;
+      if (preset) {
+        setModel(roiImport.model!);
+        setBatteryKwh(preset.batteryKwh);
+      }
+      if (roiImport.approach) nextApproach = roiImport.approach;
+      if (roiImport.every) nextEvery = roiImport.every;
+      nextWindow = roiImport.window;
+      nextFields = {
+        ...fields,
+        area: String(Math.round(roiImport.acres * 100) / 100),
+        ...(roiImport.layoutPct !== null && { layoutPct: String(roiImport.layoutPct) }),
+        ...(preset && {
+          voyPrice: String(preset.voyPrice),
+          voyMaint: String(preset.voyMaint),
+          voyAcresPerDay: String(preset.voyAcresPerDay),
+        }),
+        ...(fleet?.approach === "stay" && fleet.model !== stayModel && stayFields(fleet)),
+      };
+      setApproach(nextApproach);
+      setEvery(nextEvery);
+      setMowWindow(nextWindow);
+      setAcreShares(roiImport.range);
+      setFields(nextFields);
     }
-    if (roiImport.approach) setApproach(roiImport.approach);
-    if (roiImport.every) setEvery(roiImport.every);
-    setMowWindow(roiImport.window);
-    setAcreShares(roiImport.range);
-    setFields((prev) => ({
-      ...prev,
-      area: String(Math.round(roiImport.acres * 100) / 100),
-      ...(roiImport.layoutPct !== null && { layoutPct: String(roiImport.layoutPct) }),
-      ...(preset && {
-        voyPrice: String(preset.voyPrice),
-        voyMaint: String(preset.voyMaint),
-        voyAcresPerDay: String(preset.voyAcresPerDay),
-      }),
-    }));
+    if (fleet?.approach === "stay" && !keep) setStayModel(fleet.model);
+    // Kept figures never match (the note says they were changed here) until the next "Send to ROI".
+    setLinked(fleet ? { fleet, key: keep ? "" : linkKey(approachFor(nextApproach, nextEvery), nextEvery, nextFields, nextWindow) } : null);
   }
+  const pinned = linked && linked.fleet.approach === approach && linkKey(approach, every, fields, mowWindow) === linked.key ? linked.fleet : null;
   // What the Acreage tab would send: the robots' acres (on the ground, less the trim) where it measured them.
   const quoted = acresForQuote(useMode(), useMeasurement(), useSod(), useQuoteSettings(), useLawn());
   const fit = useMowerFit();
@@ -283,8 +323,8 @@ export default function RoiTab() {
 
   const base = useMemo<RoiInputs>(() => {
     const parsed = Object.fromEntries(NUMERIC_KEYS.map((k) => [k, num(fields[k])])) as Record<NumericKey, number>;
-    return { ...parsed, approach, mowEvery: everyFor(every), window: mowWindow, calibration, batteryKwh, ztStatus, incentives: 0 };
-  }, [fields, approach, every, mowWindow, calibration, batteryKwh, ztStatus]);
+    return { ...parsed, approach, mowEvery: everyFor(every), window: mowWindow, calibration, units: pinned?.units ?? null, batteryKwh, ztStatus, incentives: 0 };
+  }, [fields, approach, every, mowWindow, calibration, pinned, batteryKwh, ztStatus]);
 
   // Incentives for this robot purchase, priced with the Incentives tab's profile.
   const sized = useMemo(() => computeRoi(base), [base]);
@@ -301,7 +341,8 @@ export default function RoiTab() {
   // Payback at both ends of the likely acreage (a smaller job needs fewer robots but saves less).
   const paybackSpan = useMemo(() => {
     if (!acreShares) return null;
-    const at = (f: number) => computeRoi({ ...base, area: base.area * f, incentives: credit }).paybackMonths;
+    // Sized at each end: the Acreage tab's fleet is for the acres themselves.
+    const at = (f: number) => computeRoi({ ...base, units: null, area: base.area * f, incentives: credit }).paybackMonths;
     const ends = [at(acreShares[0]), at(acreShares[1])].sort((a, b) => a - b);
     return ends.every(Number.isFinite) ? ends : null;
   }, [base, credit, acreShares]);
@@ -348,6 +389,8 @@ export default function RoiTab() {
       battery: batteryKwh,
       ztStatus,
       inc: incMode,
+      ...(stayModel !== "KR238" && { stay: stayModel }),
+      ...(linked && !pinned && { own: "1" }),
     });
   const shareUrl = () => buildShareUrl(window.location, linkParams(), "#roi");
   // Its part of the link to everything (full-link.ts), re-registered as the inputs change.
@@ -363,7 +406,10 @@ export default function RoiTab() {
     .map((k) => `${t[k]} ${decimal(num(fields[k]))} (${t.ours(decimal(ROI_DEFAULTS[k] as number))})`)
     .join("; ");
   const stay = approach === "stay";
-  const robotName = stay ? "KR238" : "Voyager";
+  const robotName = stay ? stayModel : pinned ? pinned.model : "Voyager";
+  // The "stay" labels name the robot they price.
+  const named = (text: string) => (stayModel === "KR238" ? text : text.replaceAll("KR238", stayModel));
+  const fleetText = linked ? `${linked.fleet.units} × ${linked.fleet.model}` : "";
 
   return (
     // Printed at 80% so the client summary fits one Letter page.
@@ -412,13 +458,19 @@ export default function RoiTab() {
             label={t.approach}
             short={t.approachShort}
             value={approach}
-            options={(every > STAY_MAX_EVERY ? (["go"] as const) : (["stay", "go"] as const)).map((a) => ({ value: a, label: t.approaches[a].name, sub: t.approaches[a].model }))}
+            options={(every > STAY_MAX_EVERY ? (["go"] as const) : (["stay", "go"] as const)).map((a) => ({ value: a, label: t.approaches[a].name, sub: a === "stay" ? stayModel : t.approaches[a].model }))}
             onChange={setApproach}
           />
           <Hint>
-            {t.approaches[approach].hint}
+            {stay ? named(t.approaches.stay.hint) : t.approaches.go.hint}
             {every > STAY_MAX_EVERY && ` ${UI[lang].fitHow.goOnly}`}
           </Hint>
+          {linked && (
+            <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-accent-soft px-2.5 py-1.5 text-sm text-accent-ink print:bg-transparent print:p-0 print:text-[9px]">
+              <Icon name="map" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              {pinned ? t.fromAcreage(fleetText) : t.changedHere(fleetText)}
+            </p>
+          )}
           <div className="mt-3 print:hidden">
             <WindowPicker
               lang={lang}
@@ -435,24 +487,32 @@ export default function RoiTab() {
             <>
               <Row>
                 <div>
-                  <Label htmlFor="kr238Price">{t.kr238Price}</Label>
+                  <Label htmlFor="kr238Price">{named(t.kr238Price)}</Label>
                   {field("kr238Price")}
-                  <Hint>{t.asOf.kr238Price}</Hint>
+                  <Hint>
+                    {stayModel === "KR238" ? (
+                      t.asOf.kr238Price
+                    ) : fields.kr238Price === "" ? (
+                      <span className="font-semibold text-amber-700 dark:text-amber-300">{t.stayPriceType(stayModel)}</span>
+                    ) : (
+                      t.stayPriceList
+                    )}
+                  </Hint>
                 </div>
                 <div>
-                  <Label htmlFor="kr238Install">{t.kr238Install}</Label>
+                  <Label htmlFor="kr238Install">{named(t.kr238Install)}</Label>
                   {field("kr238Install")}
-                  <Hint>{t.asOf.install}</Hint>
+                  <Hint>{stayModel === "KR238" ? t.asOf.install : t.stayInstallHint}</Hint>
                 </div>
               </Row>
               <Row>
                 <div>
-                  <Label htmlFor="kr238Acres">{t.kr238Acres}</Label>
+                  <Label htmlFor="kr238Acres">{named(t.kr238Acres)}</Label>
                   {field("kr238Acres", { min: 0, step: 0.5 })}
-                  <Hint>{t.asOf.kr238Acres}</Hint>
+                  <Hint>{stayModel === "KR238" ? t.asOf.kr238Acres : t.stayAcresHint(stayModel)}</Hint>
                 </div>
                 <div>
-                  <Label htmlFor="kr238Checks">{t.kr238Checks}</Label>
+                  <Label htmlFor="kr238Checks">{named(t.kr238Checks)}</Label>
                   {field("kr238Checks", { min: 0, step: 0.25 })}
                   <Hint>{t.kr238ChecksHint}</Hint>
                 </div>
@@ -467,7 +527,7 @@ export default function RoiTab() {
                   </Hint>
                 </div>
                 <div>
-                  <Label htmlFor="kr238Maint">{t.kr238Maint}</Label>
+                  <Label htmlFor="kr238Maint">{named(t.kr238Maint)}</Label>
                   {field("kr238Maint")}
                   <Hint>{t.asOf.maint}</Hint>
                 </div>
@@ -529,7 +589,7 @@ export default function RoiTab() {
             </div>
           </Row>
           <Hint>{t.layoutHint}</Hint>
-          <Derived>{stay ? t.kr238Fleet(r.units, decimal(r.units > 0 ? num(fields.area) / r.units : 0, 1)) : t.fleet(r.units)}</Derived>
+          <Derived>{stay ? named(t.kr238Fleet(r.units, decimal(r.units > 0 ? num(fields.area) / r.units : 0, 1))) : t.fleet(r.units)}</Derived>
 
           <H2 icon="users">{t.crew}</H2>
           <Row>
